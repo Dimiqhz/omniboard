@@ -1,0 +1,32 @@
+{
+  "name": "omniboard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0"
+  },
+  "workspaces": [
+    "apps/admin",
+    "apps/workspace",
+    "packages/contracts",
+    "packages/tokens",
+    "services/api"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "prettier --check . && npm run lint --workspaces --if-present",
+    "dev": "node scripts/dev.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.6",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.1"
+  }
+}
