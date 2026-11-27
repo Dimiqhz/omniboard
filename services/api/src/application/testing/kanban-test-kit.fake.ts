@@ -1,0 +1,31 @@
+import { FixedClock } from './fixed-clock.fake.js';
+import { InMemoryBoardReadModel } from './in-memory-board-read-model.fake.js';
+import { InMemoryKanbanStore } from './in-memory-kanban-store.fake.js';
+import { InMemoryKanbanUnitOfWork } from './in-memory-kanban-unit-of-work.fake.js';
+import { RecordingEventBus } from './recording-event-bus.fake.js';
+import { SequentialIdGenerator } from './sequential-id-generator.fake.js';
+
+export const TEST_PROJECT_ID = '11111111-1111-4111-8111-111111111111';
+
+/** A consistent set of fakes for handler tests; the project `TEST_PROJECT_ID` already exists. */
+export interface KanbanTestKit {
+  readonly store: InMemoryKanbanStore;
+  readonly unitOfWork: InMemoryKanbanUnitOfWork;
+  readonly readModel: InMemoryBoardReadModel;
+  readonly ids: SequentialIdGenerator;
+  readonly clock: FixedClock;
+  readonly eventBus: RecordingEventBus;
+}
+
+export function createKanbanTestKit(): KanbanTestKit {
+  const store = new InMemoryKanbanStore();
+  store.projectIds.add(TEST_PROJECT_ID);
+  return {
+    store,
+    unitOfWork: new InMemoryKanbanUnitOfWork(store),
+    readModel: new InMemoryBoardReadModel(store),
+    ids: new SequentialIdGenerator(),
+    clock: new FixedClock(),
+    eventBus: new RecordingEventBus(),
+  };
+}

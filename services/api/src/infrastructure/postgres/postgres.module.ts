@@ -38,7 +38,7 @@ const STATEMENT_TIMEOUT_MS = 1_500;
       useFactory: (pool: Pool) => new PostgresHealthProbe(pool),
     },
   ],
-  exports: [PostgresHealthProbe],
+  exports: [PG_POOL, PostgresHealthProbe],
 })
 export class PostgresModule implements OnModuleDestroy {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

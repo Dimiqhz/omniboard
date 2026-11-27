@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/infrastructure/prisma/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipRole {
+  owner
+  admin
+  member
+  viewer
+
+  @@map("membership_role")
+}
+
+enum CardEventType {
+  created
+  updated
+  moved
+
+  @@map("card_event_type")
+}
+
+model Organization {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  slug        String       @unique
+  memberships Membership[]
+  projects    Project[]
+
+  @@map("organizations")
+}
+
+model User {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email       String       @unique
+  displayName String       @map("display_name")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships Membership[]
+  cardEvents  CardEvent[]
+
+  @@map("users")
+}
+
+model Membership {
+  organizationId String         @map("organization_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  role           MembershipRole
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Project {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  key            String
+  name           String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  boards         Board[]
+
+  @@unique([organizationId, key])
+  @@map("projects")
+}
+
+model Board {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
+  name       String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  columns    Column[]
+  cards      Card[]
+
+  @@index([projectId])
+  @@map("boards")
+}
+
+model Column {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  boardId    String    @map("board_id") @db.Uuid
+  name       String
+  wipLimit   Int?      @map("wip_limit")
+  rank       String
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  board      Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards      Card[]
+
+  @@index([boardId])
+  @@map("columns")
+}
+
+model Card {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  boardId     String      @map("board_id") @db.Uuid
+  columnId    String      @map("column_id") @db.Uuid
+  title       String
+  description String      @default("")
+  rank        String
+  version     Int         @default(1)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  archivedAt  DateTime?   @map("archived_at") @db.Timestamptz(3)
+  board       Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column      Column      @relation(fields: [columnId], references: [id], onDelete: Restrict)
+  events      CardEvent[]
+
+  @@index([boardId])
+  @@index([columnId])
+  @@map("cards")
+}
+
+model CardEvent {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cardId        String        @map("card_id") @db.Uuid
+  boardId       String        @map("board_id") @db.Uuid
+  type          CardEventType
+  fromColumnId  String?       @map("from_column_id") @db.Uuid
+  toColumnId    String?       @map("to_column_id") @db.Uuid
+  actorId       String?       @map("actor_id") @db.Uuid
+  changedFields String[]      @default([]) @map("changed_fields")
+  occurredAt    DateTime      @map("occurred_at") @db.Timestamptz(3)
+  card          Card          @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  actor         User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([cardId, occurredAt, id])
+  @@index([boardId, occurredAt])
+  @@map("card_events")
+}

@@ -1,20 +1,66 @@
+import { randomUUID } from 'node:crypto';
 import { type MiddlewareConsumer, Module, type NestModule, RequestMethod } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import helmet from 'helmet';
+import { CreateBoardHandler } from './application/boards/create-board.handler.js';
+import { DeleteBoardHandler } from './application/boards/delete-board.handler.js';
+import { GetBoardHandler } from './application/boards/get-board.handler.js';
+import { RenameBoardHandler } from './application/boards/rename-board.handler.js';
+import { CreateCardHandler } from './application/cards/create-card.handler.js';
+import { DeleteCardHandler } from './application/cards/delete-card.handler.js';
+import { GetCardHandler } from './application/cards/get-card.handler.js';
+import { GetCardHistoryHandler } from './application/cards/get-card-history.handler.js';
+import { MoveCardHandler } from './application/cards/move-card.handler.js';
+import { UpdateCardHandler } from './application/cards/update-card.handler.js';
+import { CLOCK, type Clock } from './application/clock.port.js';
+import { CreateColumnHandler } from './application/columns/create-column.handler.js';
+import { DeleteColumnHandler } from './application/columns/delete-column.handler.js';
+import { UpdateColumnHandler } from './application/columns/update-column.handler.js';
 import { GetHealthHandler } from './application/health/get-health.handler.js';
 import { HEALTH_PROBES, type HealthProbe } from './application/health/health-probe.port.js';
+import { ID_GENERATOR, type IdGenerator } from './application/id-generator.port.js';
 import { ConfigModule } from './infrastructure/config/config.module.js';
 import { PostgresHealthProbe } from './infrastructure/postgres/postgres-health-probe.js';
 import { PostgresModule } from './infrastructure/postgres/postgres.module.js';
+import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { RedisHealthProbe } from './infrastructure/redis/redis-health-probe.js';
 import { RedisModule } from './infrastructure/redis/redis.module.js';
 import { HttpModule } from './presentation/http/http.module.js';
 
+const KANBAN_HANDLERS = [
+  CreateBoardHandler,
+  GetBoardHandler,
+  RenameBoardHandler,
+  DeleteBoardHandler,
+  CreateColumnHandler,
+  UpdateColumnHandler,
+  DeleteColumnHandler,
+  CreateCardHandler,
+  GetCardHandler,
+  UpdateCardHandler,
+  MoveCardHandler,
+  DeleteCardHandler,
+  GetCardHistoryHandler,
+];
+
+const systemClock: Clock = { now: () => new Date() };
+const uuidGenerator: IdGenerator = { next: () => randomUUID() };
+
 /** Composition root: the only place where the layers are wired together. */
 @Module({
-  imports: [CqrsModule.forRoot(), ConfigModule, PostgresModule, RedisModule, HttpModule],
+  imports: [
+    CqrsModule.forRoot(),
+    ConfigModule,
+    PostgresModule,
+    PrismaModule,
+    RedisModule,
+    HttpModule,
+  ],
   providers: [
     GetHealthHandler,
+    ...KANBAN_HANDLERS,
+    { provide: CLOCK, useValue: systemClock },
+    { provide: ID_GENERATOR, useValue: uuidGenerator },
     {
       provide: HEALTH_PROBES,
       inject: [PostgresHealthProbe, RedisHealthProbe],

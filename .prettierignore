@@ -4,6 +4,7 @@ build
 coverage
 .angular
 .vite
+services/api/src/infrastructure/prisma/generated
 package-lock.json
 .orch
 design

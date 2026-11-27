@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.12.0"
+    "node": "^22.22.3"
   },
   "workspaces": [
     "apps/admin",
@@ -16,6 +16,7 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "prettier --check . && npm run lint --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w services/api",
     "dev": "node scripts/dev.mjs"
   },
   "devDependencies": {
@@ -28,5 +29,11 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.1"
+  },
+  "overrides": {
+    "glob": {
+      ".": "14.0.6",
+      "minimatch": "11.0.9"
+    }
   }
 }
