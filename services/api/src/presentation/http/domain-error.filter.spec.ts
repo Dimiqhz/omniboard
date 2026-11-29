@@ -3,19 +3,33 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { apiErrorBodySchema } from '@omniboard/contracts';
 import { describe, expect, it } from 'vitest';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import type { DomainError } from '../../domain/errors/domain-error.js';
+import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
+import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
+import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
+import { InvalidPasswordError } from '../../domain/errors/invalid-password.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
+import { InvalidSessionError } from '../../domain/errors/invalid-session.error.js';
 import { InvalidWipLimitError } from '../../domain/errors/invalid-wip-limit.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
+import { RateLimitedError } from '../../domain/errors/rate-limited.error.js';
+import { RefreshReuseDetectedError } from '../../domain/errors/refresh-reuse-detected.error.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
 import { WipLimitExceededError } from '../../domain/errors/wip-limit-exceeded.error.js';
-import { CORRELATION_ID_HEADER, DomainErrorFilter } from './domain-error.filter.js';
+import {
+  CORRELATION_ID_HEADER,
+  DomainErrorFilter,
+  RETRY_AFTER_HEADER,
+  mapKnownError,
+} from './domain-error.filter.js';
 import { ValidationFailedException } from './validation-failed.exception.js';
 
 const SENSITIVE_TEXT = 'secret-token-123 SELECT * FROM users';
@@ -56,6 +70,26 @@ const domainCases: readonly (readonly [string, DomainError, number, string])[] =
   ['InvalidPositionError', new InvalidPositionError(SENSITIVE_TEXT), 422, 'INVALID_POSITION'],
   ['InvalidNameError', new InvalidNameError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
   ['InvalidWipLimitError', new InvalidWipLimitError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+  ['InvalidEmailError', new InvalidEmailError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+  ['InvalidPasswordError', new InvalidPasswordError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+];
+
+const authCases: readonly (readonly [string, DomainError, number, string])[] = [
+  [
+    'InvalidCredentialsError',
+    new InvalidCredentialsError(SENSITIVE_TEXT),
+    401,
+    'INVALID_CREDENTIALS',
+  ],
+  ['EmailTakenError', new EmailTakenError(SENSITIVE_TEXT), 409, 'EMAIL_TAKEN'],
+  ['InvalidSessionError', new InvalidSessionError(SENSITIVE_TEXT), 401, 'INVALID_SESSION'],
+  [
+    'RefreshReuseDetectedError',
+    new RefreshReuseDetectedError(SENSITIVE_TEXT),
+    401,
+    'REFRESH_REUSE_DETECTED',
+  ],
+  ['ForbiddenError', new ForbiddenError(SENSITIVE_TEXT), 403, 'FORBIDDEN'],
 ];
 
 describe('DomainErrorFilter', () => {
@@ -66,6 +100,52 @@ describe('DomainErrorFilter', () => {
     expect(apiErrorBodySchema.parse(captured.body).error.code).toBe(code);
     expect(JSON.stringify(captured.body)).not.toContain('secret-token');
     expect(logged).toEqual([]);
+  });
+
+  it.each(authCases)('maps %s to status %i with code %s', (_name, error, status, code) => {
+    const { captured, logged } = run(error);
+
+    expect(captured.status).toBe(status);
+    expect(captured.body).toEqual({ error: { code, message: expect.any(String) as string } });
+    expect(JSON.stringify(captured.body)).not.toContain('secret-token');
+    expect(logged).toEqual([]);
+  });
+
+  it('answers 429 RATE_LIMITED with Retry-After from the error and no internal text', () => {
+    const { captured, logged } = run(new RateLimitedError(SENSITIVE_TEXT, 37));
+
+    expect(captured.status).toBe(429);
+    expect(captured.body).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(captured.headers[RETRY_AFTER_HEADER]).toBe('37');
+    expect(JSON.stringify(captured.body)).not.toContain('secret-token');
+    expect(logged).toEqual([]);
+  });
+
+  it('sets no Retry-After on other errors', () => {
+    expect(run(new ForbiddenError('x')).captured.headers[RETRY_AFTER_HEADER]).toBeUndefined();
+  });
+
+  it('answers 503 SERVICE_UNAVAILABLE for a ServiceUnavailableException, with fixed text', () => {
+    const { captured } = run(new ServiceUnavailableException(SENSITIVE_TEXT));
+
+    expect(captured.status).toBe(503);
+    expect(captured.body).toMatchObject({ error: { code: 'SERVICE_UNAVAILABLE' } });
+    expect(JSON.stringify(captured.body)).not.toContain('secret-token');
+  });
+
+  it('gives a wrong password and an unknown account the same refusal', () => {
+    expect(mapKnownError(new InvalidCredentialsError('wrong password'))).toEqual(
+      mapKnownError(new InvalidCredentialsError('no such account')),
+    );
+  });
+
+  it('maps the 503 of the rate limit guard, so a page can show it', () => {
+    expect(mapKnownError(new ServiceUnavailableException())).toMatchObject({ status: 503 });
+  });
+
+  it('maps no error that is not a domain error', () => {
+    expect(mapKnownError(new Error('boom'))).toBeUndefined();
+    expect(mapKnownError('boom')).toBeUndefined();
   });
 
   it('answers a ValidationFailedException with 400 and the field paths only', () => {

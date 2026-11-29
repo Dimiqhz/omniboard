@@ -27,6 +27,7 @@ import { DeleteBoardCommand } from '../../application/boards/delete-board.comman
 import { GetBoardQuery } from '../../application/boards/get-board.query.js';
 import { RenameBoardCommand } from '../../application/boards/rename-board.command.js';
 import { ApiErrors, ApiJsonBody, ApiJsonResult } from './openapi-decorators.js';
+import { RequirePermission } from './require-permission.decorator.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());
@@ -44,6 +45,7 @@ export class BoardsController {
   ) {}
 
   @Post('projects/:projectId/boards')
+  @RequirePermission('board:manage')
   @ApiOperation({ summary: 'Создать доску в проекте' })
   @ApiJsonBody(createBoardRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, boardSchema)
@@ -58,6 +60,7 @@ export class BoardsController {
   }
 
   @Get('boards/:boardId')
+  @RequirePermission('board:read')
   @ApiOperation({ summary: 'Получить доску с колонками и карточками' })
   @ApiJsonResult(HttpStatus.OK, boardViewSchema)
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND)
@@ -66,6 +69,7 @@ export class BoardsController {
   }
 
   @Patch('boards/:boardId')
+  @RequirePermission('board:manage')
   @ApiOperation({ summary: 'Переименовать доску' })
   @ApiJsonBody(updateBoardRequestSchema)
   @ApiJsonResult(HttpStatus.OK, boardSchema)
@@ -80,6 +84,7 @@ export class BoardsController {
   }
 
   @Delete('boards/:boardId')
+  @RequirePermission('board:manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать доску' })
   @ApiNoContentResponse({ description: 'Доска заархивирована' })

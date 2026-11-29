@@ -14,6 +14,7 @@ import { CreateColumnCommand } from '../../application/columns/create-column.com
 import { DeleteColumnCommand } from '../../application/columns/delete-column.command.js';
 import { UpdateColumnCommand } from '../../application/columns/update-column.command.js';
 import { ApiErrors, ApiJsonBody, ApiJsonResult } from './openapi-decorators.js';
+import { RequirePermission } from './require-permission.decorator.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());
@@ -28,6 +29,7 @@ export class ColumnsController {
   constructor(private readonly commandBus: CommandBus) {}
 
   @Post()
+  @RequirePermission('board:manage')
   @ApiOperation({ summary: 'Создать колонку' })
   @ApiJsonBody(createColumnRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, columnSchema)
@@ -48,6 +50,7 @@ export class ColumnsController {
   }
 
   @Patch(':columnId')
+  @RequirePermission('board:manage')
   @ApiOperation({ summary: 'Изменить название или WIP-лимит колонки' })
   @ApiJsonBody(updateColumnRequestSchema)
   @ApiJsonResult(HttpStatus.OK, columnSchema)
@@ -69,6 +72,7 @@ export class ColumnsController {
   }
 
   @Delete(':columnId')
+  @RequirePermission('board:manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать пустую колонку' })
   @ApiNoContentResponse({ description: 'Колонка заархивирована' })

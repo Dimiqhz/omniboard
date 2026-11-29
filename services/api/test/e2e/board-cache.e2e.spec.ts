@@ -15,11 +15,13 @@ import type { PrismaClient } from '../../src/infrastructure/prisma/generated/cli
 import { PRISMA_CLIENT } from '../../src/infrastructure/prisma/prisma-client.provider.js';
 import { PrismaModule } from '../../src/infrastructure/prisma/prisma.module.js';
 import { REDIS_CLIENT } from '../../src/infrastructure/redis/redis-client.token.js';
+import { TEST_AUTH_ENV } from './support/test-auth-env.js';
 
 const UNUSED_API_PORT = '3000';
 
 function testConfig() {
   return parseAppConfig({
+    ...TEST_AUTH_ENV,
     NODE_ENV: 'test',
     API_PORT: UNUSED_API_PORT,
     DATABASE_URL: process.env['DATABASE_URL'],

@@ -34,6 +34,7 @@ import { GetCardQuery } from '../../application/cards/get-card.query.js';
 import { MoveCardCommand } from '../../application/cards/move-card.command.js';
 import { UpdateCardCommand } from '../../application/cards/update-card.command.js';
 import { ApiErrors, ApiJsonBody, ApiJsonResult } from './openapi-decorators.js';
+import { RequirePermission } from './require-permission.decorator.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());
@@ -51,6 +52,7 @@ export class CardsController {
   ) {}
 
   @Post()
+  @RequirePermission('card:write')
   @ApiOperation({ summary: 'Создать карточку' })
   @ApiJsonBody(createCardRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, cardSchema)
@@ -69,6 +71,7 @@ export class CardsController {
   }
 
   @Get(':cardId')
+  @RequirePermission('board:read')
   @ApiOperation({ summary: 'Получить карточку' })
   @ApiJsonResult(HttpStatus.OK, cardSchema)
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND)
@@ -80,6 +83,7 @@ export class CardsController {
   }
 
   @Patch(':cardId')
+  @RequirePermission('card:write')
   @ApiOperation({ summary: 'Изменить поля карточки' })
   @ApiJsonBody(updateCardRequestSchema)
   @ApiJsonResult(HttpStatus.OK, cardSchema)
@@ -101,6 +105,7 @@ export class CardsController {
   }
 
   @Delete(':cardId')
+  @RequirePermission('card:write')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать карточку' })
   @ApiNoContentResponse({ description: 'Карточка заархивирована' })
@@ -115,6 +120,7 @@ export class CardsController {
   }
 
   @Post(':cardId/move')
+  @RequirePermission('card:write')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Переместить карточку в колонку и позицию' })
   @ApiJsonBody(moveCardRequestSchema)
@@ -137,6 +143,7 @@ export class CardsController {
   }
 
   @Get(':cardId/events')
+  @RequirePermission('board:read')
   @ApiOperation({ summary: 'История карточки, страница за страницей' })
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiQuery({ name: 'limit', required: false, type: Number })

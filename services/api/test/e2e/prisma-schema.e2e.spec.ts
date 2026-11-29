@@ -265,6 +265,82 @@ describe('Prisma schema constraints (e2e)', () => {
     });
   });
 
+  describe('users.password_hash', () => {
+    it('is nullable: a user created without a password is a valid row', async () => {
+      const id = await insertUser(`nopass-${randomUUID()}@example.test`, 'Без пароля');
+
+      const result = await pool.query<{ password_hash: string | null }>(
+        'SELECT password_hash FROM users WHERE id = $1',
+        [id],
+      );
+
+      expect(result.rows).toEqual([{ password_hash: null }]);
+    });
+  });
+
+  describe('login_events', () => {
+    const LOGIN_EVENTS_USER_FK = 'login_events_user_id_fkey';
+
+    function insertLoginEvent(
+      userId: string | null,
+      outcome = 'success',
+      userAgent = 'Mozilla/5.0',
+    ): Promise<string> {
+      return insertOne(
+        `INSERT INTO login_events (user_id, outcome, ip, user_agent, occurred_at)
+         VALUES ($1, $2, '203.0.113.7', $3, now())`,
+        [userId, outcome, userAgent],
+      );
+    }
+
+    it.each(['success', 'invalid_credentials', 'rate_limited'])(
+      'accepts outcome %s',
+      async (outcome) => {
+        await expect(insertLoginEvent(null, outcome)).resolves.toEqual(expect.any(String));
+      },
+    );
+
+    it('rejects an unknown outcome', async () => {
+      await expectDatabaseError(insertLoginEvent(null, 'banned'), '22P02');
+    });
+
+    it('rejects a user agent longer than 256 characters', async () => {
+      await expectDatabaseError(insertLoginEvent(null, 'success', 'a'.repeat(257)), '22001');
+      await expect(insertLoginEvent(null, 'success', 'a'.repeat(256))).resolves.toEqual(
+        expect.any(String),
+      );
+    });
+
+    it('rejects an event of a user that does not exist', async () => {
+      await expectDatabaseError(
+        insertLoginEvent(randomUUID()),
+        FOREIGN_KEY_VIOLATION,
+        LOGIN_EVENTS_USER_FK,
+      );
+    });
+
+    it('keeps the event and nulls the user when the user is deleted', async () => {
+      const userId = await insertUser(`login-${randomUUID()}@example.test`, 'Ольга Ким');
+      const eventId = await insertLoginEvent(userId);
+
+      await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+      const result = await pool.query<{ user_id: string | null }>(
+        'SELECT user_id FROM login_events WHERE id = $1',
+        [eventId],
+      );
+
+      expect(result.rows).toEqual([{ user_id: null }]);
+    });
+
+    it('is indexed by occurred_at, for the retention purge', async () => {
+      const result = await pool.query<{ indexname: string }>(
+        `SELECT indexname FROM pg_indexes WHERE tablename = 'login_events' ORDER BY indexname`,
+      );
+
+      expect(result.rows.map((row) => row.indexname)).toContain('login_events_occurred_at_idx');
+    });
+  });
+
   describe('memberships', () => {
     it('rejects a second membership of one user in one organization', async () => {
       const userId = await insertUser(`member-${randomUUID()}@example.test`, 'Иван Смирнов');
@@ -293,6 +369,14 @@ describe('PrismaModule (e2e)', () => {
       apiPort: 3000,
       databaseUrl: databaseUrl(),
       redisUrl: 'redis://127.0.0.1:6379',
+      jwtAccessSecret: 'schema-test-secret-0123456789abcdef-01',
+      apiPublicOrigin: 'http://127.0.0.1:3000',
+      authAllowedOrigins: ['http://127.0.0.1:5173'],
+      trustProxy: 0,
+      loginLimitPerIp: 30,
+      loginLimitPerEmail: 10,
+      loginLimitWindowSeconds: 900,
+      healthLimitPerMinute: 60,
     };
   }
 

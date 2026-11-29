@@ -1,0 +1,26 @@
+/** Most rooms one connection may be in; a join beyond that is answered with `rate_limited`. */
+export const MAX_ROOMS_PER_SOCKET = 20;
+
+/**
+ * At most one `cursor.moved` per connection in this window (milliseconds); the latest position is
+ * sent last.
+ */
+export const CURSOR_THROTTLE_MS = 50;
+
+/** Longest accepted handshake token; longer ones are refused before parsing. */
+export const MAX_HANDSHAKE_TOKEN_LENGTH = 2048;
+
+/**
+ * How often, in milliseconds, the server rechecks that a connection's user can still read each of
+ * its rooms. Bounds how long a removed member keeps receiving events.
+ */
+export const DEFAULT_SUBSCRIPTION_RECHECK_INTERVAL_MS = 15_000;
+
+/** Injection token of the subscription recheck interval. */
+export const SUBSCRIPTION_RECHECK_INTERVAL_MS = Symbol('SUBSCRIPTION_RECHECK_INTERVAL_MS');
+
+/**
+ * A cursor intent skips the membership lookup if the room was verified within this many
+ * milliseconds.
+ */
+export const CURSOR_MEMBERSHIP_FRESH_MS = 1000;

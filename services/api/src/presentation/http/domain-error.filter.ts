@@ -6,26 +6,56 @@ import {
   HttpStatus,
   Logger,
   type LoggerService,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import type { ApiErrorBody, ApiErrorCode } from '@omniboard/contracts';
+import type { ApiErrorCode } from '@omniboard/contracts';
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
+import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
+import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
+import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
+import { InvalidPasswordError } from '../../domain/errors/invalid-password.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
+import { InvalidSessionError } from '../../domain/errors/invalid-session.error.js';
 import { InvalidWipLimitError } from '../../domain/errors/invalid-wip-limit.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
+import { RateLimitedError } from '../../domain/errors/rate-limited.error.js';
+import { RefreshReuseDetectedError } from '../../domain/errors/refresh-reuse-detected.error.js';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../domain/identity/password-policy.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
 import { WipLimitExceededError } from '../../domain/errors/wip-limit-exceeded.error.js';
 import { ValidationFailedException } from './validation-failed.exception.js';
 
 export const CORRELATION_ID_HEADER = 'X-Correlation-Id';
+export const RETRY_AFTER_HEADER = 'Retry-After';
 
-interface ErrorResponse {
+/**
+ * Error codes of the auth endpoints; `ApiErrorCode` in `@omniboard/contracts` does not include
+ * them.
+ */
+export type AuthErrorCode =
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_TAKEN'
+  | 'INVALID_SESSION'
+  | 'REFRESH_REUSE_DETECTED'
+  | 'FORBIDDEN'
+  | 'RATE_LIMITED'
+  | 'SERVICE_UNAVAILABLE';
+
+export interface ErrorResponse {
   readonly status: number;
-  readonly code: ApiErrorCode;
+  readonly code: ApiErrorCode | AuthErrorCode;
   readonly message: string;
+  /** Seconds for the `Retry-After` header; set for 429 only. */
+  readonly retryAfterSeconds?: number;
+}
+
+interface ErrorBody {
+  readonly error: { readonly code: ErrorResponse['code']; readonly message: string };
 }
 
 type ErrorClass = abstract new (...args: never[]) => Error;
@@ -95,7 +125,75 @@ const DOMAIN_ERROR_RESPONSES: readonly (readonly [ErrorClass, ErrorResponse])[] 
       message: 'Недопустимый лимит карточек в работе',
     },
   ],
+  [
+    InvalidEmailError,
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      code: 'VALIDATION_FAILED',
+      message: 'Недопустимый email',
+    },
+  ],
+  [
+    InvalidPasswordError,
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      code: 'VALIDATION_FAILED',
+      message: `Пароль должен быть длиной от ${String(PASSWORD_MIN_LENGTH)} до ${String(PASSWORD_MAX_LENGTH)} символов`,
+    },
+  ],
+  [
+    InvalidCredentialsError,
+    {
+      status: HttpStatus.UNAUTHORIZED,
+      code: 'INVALID_CREDENTIALS',
+      message: 'Неверный email или пароль',
+    },
+  ],
+  [
+    EmailTakenError,
+    {
+      status: HttpStatus.CONFLICT,
+      code: 'EMAIL_TAKEN',
+      message: 'Пользователь с таким email уже зарегистрирован',
+    },
+  ],
+  [
+    InvalidSessionError,
+    {
+      status: HttpStatus.UNAUTHORIZED,
+      code: 'INVALID_SESSION',
+      message: 'Сессия недействительна, войдите снова',
+    },
+  ],
+  [
+    RefreshReuseDetectedError,
+    {
+      status: HttpStatus.UNAUTHORIZED,
+      code: 'REFRESH_REUSE_DETECTED',
+      message: 'Сессия завершена, войдите снова',
+    },
+  ],
+  [
+    ForbiddenError,
+    {
+      status: HttpStatus.FORBIDDEN,
+      code: 'FORBIDDEN',
+      message: 'Недостаточно прав',
+    },
+  ],
 ];
+
+const RATE_LIMITED_RESPONSE: ErrorResponse = {
+  status: HttpStatus.TOO_MANY_REQUESTS,
+  code: 'RATE_LIMITED',
+  message: 'Слишком много попыток, повторите позже',
+};
+
+const SERVICE_UNAVAILABLE_RESPONSE: ErrorResponse = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  code: 'SERVICE_UNAVAILABLE',
+  message: 'Сервис временно недоступен, повторите позже',
+};
 
 const HTTP_STATUS_RESPONSES: Readonly<Record<number, ErrorResponse>> = {
   [HttpStatus.BAD_REQUEST]: {
@@ -153,6 +251,18 @@ function validationFailedResponse(exception: ValidationFailedException): ErrorRe
   };
 }
 
+/**
+ * Maps a typed domain error or a rate limit guard 503 to a response; returns `undefined` for any
+ * other error.
+ */
+export function mapKnownError(error: unknown): ErrorResponse | undefined {
+  if (error instanceof RateLimitedError) {
+    return { ...RATE_LIMITED_RESPONSE, retryAfterSeconds: error.retryAfterSeconds };
+  }
+  if (error instanceof ServiceUnavailableException) return SERVICE_UNAVAILABLE_RESPONSE;
+  return DOMAIN_ERROR_RESPONSES.find(([errorClass]) => error instanceof errorClass)?.[1];
+}
+
 /** Translates domain errors, Nest HTTP exceptions and middleware errors into one error body. */
 @Catch()
 export class DomainErrorFilter implements ExceptionFilter {
@@ -163,15 +273,18 @@ export class DomainErrorFilter implements ExceptionFilter {
     if (response.headersSent) return;
     const correlationId = randomUUID();
     const mapped = this.mapError(error, correlationId);
-    const body: ApiErrorBody = { error: { code: mapped.code, message: mapped.message } };
+    const body: ErrorBody = { error: { code: mapped.code, message: mapped.message } };
     response.setHeader(CORRELATION_ID_HEADER, correlationId);
+    if (mapped.retryAfterSeconds !== undefined) {
+      response.setHeader(RETRY_AFTER_HEADER, String(mapped.retryAfterSeconds));
+    }
     response.status(mapped.status).json(body);
   }
 
   private mapError(error: unknown, correlationId: string): ErrorResponse {
     if (error instanceof ValidationFailedException) return validationFailedResponse(error);
-    const domainMatch = DOMAIN_ERROR_RESPONSES.find(([errorClass]) => error instanceof errorClass);
-    if (domainMatch !== undefined) return domainMatch[1];
+    const knownResponse = mapKnownError(error);
+    if (knownResponse !== undefined) return knownResponse;
     const clientStatus =
       error instanceof HttpException ? error.getStatus() : middlewareClientStatus(error);
     if (clientStatus !== undefined && clientStatus < FIRST_SERVER_ERROR_STATUS) {

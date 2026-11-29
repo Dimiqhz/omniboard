@@ -1,0 +1,299 @@
+import { Inject, Logger } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import {
+  ConnectedSocket,
+  MessageBody,
+  type OnGatewayConnection,
+  type OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
+import {
+  type Card,
+  CURSOR_TTL_MS,
+  type ClientIntentName,
+  type ClientIntents,
+  clientIntentSchemas,
+  type IntentAck,
+  type MoveCardRequest,
+  type PresenceParticipant,
+  REALTIME_SCHEMA_VERSION,
+  type Room,
+  type ServerEvents,
+} from '@omniboard/contracts';
+import {
+  ACCESS_TOKEN_VERIFIER,
+  type AccessTokenVerifier,
+} from '../../application/auth/access-token-verifier.port.js';
+import { AuthorizeAction } from '../../application/authorization/authorize-action.js';
+import { MoveCardCommand } from '../../application/cards/move-card.command.js';
+import { CLOCK, type Clock } from '../../application/clock.port.js';
+import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { CursorThrottle } from './cursor-throttle.js';
+import { emitServerEvent } from './emit-server-event.js';
+import { createHandshakeMiddleware } from './handshake-auth.js';
+import { ackFromError, failAck, okAck } from './intent-ack.js';
+import { listParticipants, participantOf } from './presence.js';
+import {
+  CURSOR_MEMBERSHIP_FRESH_MS,
+  MAX_ROOMS_PER_SOCKET,
+  SUBSCRIPTION_RECHECK_INTERVAL_MS,
+} from './realtime-limits.js';
+import { startSessionWatch } from './session-watch.js';
+import { joinedRooms, type RealtimeServer, type RealtimeSocket, roomName } from './socket-data.js';
+
+const v = REALTIME_SCHEMA_VERSION;
+
+const logger = new Logger('RealtimeSession');
+
+type CursorIntent = ClientIntents['cursor.move'];
+interface RoomCheck {
+  readonly atMs: number;
+  readonly result: Promise<void>;
+}
+
+type SessionClosedCode = ServerEvents['session.closed']['code'];
+
+/** Keeps only the use case input; wire fields `v`, `boardId` and `cardId` stay at the edge. */
+function moveRequestOf(intent: ClientIntents['card.move']): MoveCardRequest {
+  const { toColumnId, expectedVersion, afterCardId, beforeCardId } = intent;
+  return {
+    toColumnId,
+    expectedVersion,
+    ...(afterCardId === undefined ? {} : { afterCardId }),
+    ...(beforeCardId === undefined ? {} : { beforeCardId }),
+  };
+}
+
+/**
+ * The Socket.IO entry point: authenticates at handshake and rechecks token expiry, membership and
+ * permission on every intent. A failed intent is acked with a contract error code, never exception
+ * text; timers close the connection on token expiry or lost room access.
+ */
+@WebSocketGateway()
+export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
+  @WebSocketServer()
+  readonly server!: RealtimeServer;
+
+  private readonly cursors = new WeakMap<RealtimeSocket, CursorThrottle<CursorIntent>>();
+
+  /**
+   * The latest readability check of each room of a connection. Intents arriving during a check
+   * await the same promise, so they continue in the order sent.
+   */
+  private readonly verifiedRooms = new WeakMap<RealtimeSocket, Map<string, RoomCheck>>();
+
+  constructor(
+    @Inject(ACCESS_TOKEN_VERIFIER) private readonly accessTokens: AccessTokenVerifier,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SUBSCRIPTION_RECHECK_INTERVAL_MS) private readonly recheckIntervalMs: number,
+    private readonly authorize: AuthorizeAction,
+    private readonly commands: CommandBus,
+    private readonly queries: QueryBus,
+  ) {}
+
+  afterInit(server: RealtimeServer): void {
+    const authenticate = createHandshakeMiddleware(this.accessTokens, this.queries);
+    server.use((socket, next) => {
+      void authenticate(socket, next);
+    });
+  }
+
+  handleConnection(socket: RealtimeSocket): void {
+    const stopWatch = startSessionWatch({
+      expiresAtMs: socket.data.tokenExpiresAtMs,
+      recheckIntervalMs: this.recheckIntervalMs,
+      nowMs: () => this.clock.now().getTime(),
+      onExpired: () => {
+        this.closeSession(socket, 'unauthorized');
+      },
+      onRecheck: () => this.dropUnreadableRooms(socket),
+    });
+    socket.on('disconnecting', () => {
+      stopWatch();
+      this.cursors.get(socket)?.dispose();
+      for (const room of joinedRooms(socket)) this.announceLeft(socket, room);
+    });
+  }
+
+  @SubscribeMessage('room.join')
+  joinRoom(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'room.join', body, (intent) => this.join(socket, intent.room));
+  }
+
+  @SubscribeMessage('room.leave')
+  leaveRoom(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'room.leave', body, async ({ room }) => {
+      if (socket.rooms.has(roomName(room))) {
+        await socket.leave(roomName(room));
+        this.announceLeft(socket, room);
+      }
+      return okAck();
+    });
+  }
+
+  @SubscribeMessage('card.move')
+  moveCard(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'card.move', body, async (intent) => {
+      const { boardId, cardId } = intent;
+      if (!socket.rooms.has(roomName({ kind: 'board', id: boardId }))) return failAck('forbidden');
+      await this.authorize.execute(
+        socket.data.userId,
+        { kind: 'board', id: boardId },
+        'card:write',
+      );
+      const card = await this.commands.execute<MoveCardCommand, Card>(
+        new MoveCardCommand(boardId, cardId, moveRequestOf(intent)),
+      );
+      return okAck(card);
+    });
+  }
+
+  @SubscribeMessage('cursor.move')
+  moveCursor(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'cursor.move', body, async (intent) => {
+      if (!socket.rooms.has(roomName(intent.room))) return failAck('forbidden');
+      await this.requireReadableRoom(socket, intent.room);
+      this.cursorThrottleOf(socket).submit(intent);
+      return okAck();
+    });
+  }
+
+  private async handleIntent<Name extends ClientIntentName>(
+    socket: RealtimeSocket,
+    name: Name,
+    body: unknown,
+    run: (intent: ClientIntents[Name]) => IntentAck | Promise<IntentAck>,
+  ): Promise<IntentAck> {
+    if (this.clock.now().getTime() >= socket.data.tokenExpiresAtMs) {
+      this.closeSession(socket, 'unauthorized');
+      return failAck('unauthorized');
+    }
+    const parsed = clientIntentSchemas[name].safeParse(body);
+    if (!parsed.success) return failAck('invalid_payload');
+    try {
+      return await run(parsed.data as ClientIntents[Name]);
+    } catch (error) {
+      if (error instanceof ForbiddenError) await this.dropUnreadableRooms(socket);
+      return ackFromError(error, name);
+    }
+  }
+
+  /** Tells the client why, then closes after the ack of the current intent has been sent. */
+  private closeSession(socket: RealtimeSocket, code: SessionClosedCode): void {
+    emitServerEvent(socket, 'session.closed', { v, code });
+    setImmediate(() => socket.disconnect(true));
+  }
+
+  /** Throws `ForbiddenError` unless the user may still read the board of `room`. */
+  private requireReadableRoom(socket: RealtimeSocket, room: Room): Promise<void> {
+    const checks = this.verifiedRooms.get(socket) ?? new Map<string, RoomCheck>();
+    this.verifiedRooms.set(socket, checks);
+    const name = roomName(room);
+    const nowMs = this.clock.now().getTime();
+    const latest = checks.get(name);
+    if (latest !== undefined && nowMs - latest.atMs < CURSOR_MEMBERSHIP_FRESH_MS) {
+      return latest.result;
+    }
+    const result = this.authorize.execute(
+      socket.data.userId,
+      { kind: 'board', id: room.id },
+      'board:read',
+    );
+    checks.set(name, { atMs: nowMs, result });
+    result.catch(() => {
+      if (checks.get(name)?.result === result) checks.delete(name);
+    });
+    return result;
+  }
+
+  /**
+   * Leaves every room the user can no longer read and, if there was any, closes the connection with
+   * `forbidden`.
+   */
+  private async dropUnreadableRooms(socket: RealtimeSocket): Promise<void> {
+    let hasLostRoom = false;
+    for (const room of joinedRooms(socket)) {
+      try {
+        await this.authorize.execute(
+          socket.data.userId,
+          { kind: 'board', id: room.id },
+          'board:read',
+        );
+      } catch (error) {
+        if (!(error instanceof ForbiddenError)) {
+          logger.error({
+            event: 'realtime_recheck_failed',
+            errorClass: error instanceof Error ? error.constructor.name : typeof error,
+          });
+          continue;
+        }
+        hasLostRoom = true;
+        await socket.leave(roomName(room));
+        this.verifiedRooms.get(socket)?.delete(roomName(room));
+        this.announceLeft(socket, room);
+      }
+    }
+    if (hasLostRoom) this.closeSession(socket, 'forbidden');
+  }
+
+  private async join(socket: RealtimeSocket, room: Room): Promise<IntentAck> {
+    if (room.kind !== 'board') return failAck('room_unavailable');
+    await this.authorize.execute(socket.data.userId, { kind: 'board', id: room.id }, 'board:read');
+    const name = roomName(room);
+    const alreadyJoined = socket.rooms.has(name);
+    if (!alreadyJoined && joinedRooms(socket).length >= MAX_ROOMS_PER_SOCKET) {
+      return failAck('rate_limited');
+    }
+    await socket.join(name);
+    const participants = await this.participantsOrLeave(socket, room, alreadyJoined);
+    if (!alreadyJoined) {
+      const participant = participantOf(socket.id, socket.data);
+      emitServerEvent(socket.to(name), 'presence.joined', { v, room, participant });
+    }
+    return okAck({ v, room, participants });
+  }
+
+  /**
+   * Undoes a join whose participant snapshot cannot be built, since the client is told it failed.
+   */
+  private async participantsOrLeave(
+    socket: RealtimeSocket,
+    room: Room,
+    alreadyJoined: boolean,
+  ): Promise<PresenceParticipant[]> {
+    try {
+      return await listParticipants(this.server, room);
+    } catch (error) {
+      if (!alreadyJoined) await socket.leave(roomName(room));
+      throw error;
+    }
+  }
+
+  private announceLeft(socket: RealtimeSocket, room: Room): void {
+    emitServerEvent(socket.to(roomName(room)), 'presence.left', {
+      v,
+      room,
+      connectionId: socket.id,
+    });
+  }
+
+  private cursorThrottleOf(socket: RealtimeSocket): CursorThrottle<CursorIntent> {
+    let throttle = this.cursors.get(socket);
+    if (throttle === undefined) {
+      throttle = new CursorThrottle<CursorIntent>(({ room, x, y }) => {
+        emitServerEvent(socket.to(roomName(room)), 'cursor.moved', {
+          v,
+          room,
+          connectionId: socket.id,
+          x,
+          y,
+          cursorTtlMs: CURSOR_TTL_MS,
+        });
+      });
+      this.cursors.set(socket, throttle);
+    }
+    return throttle;
+  }
+}

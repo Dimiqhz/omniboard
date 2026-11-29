@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { isApiDocsEnabled } from './infrastructure/config/api-docs.js';
 import { AppConfigError, parseAppConfig } from './infrastructure/config/app-config.js';
+import { configureRealtimeApp } from './infrastructure/realtime/configure-realtime-app.js';
 import { configureHttpApp } from './presentation/http/configure-http-app.js';
 
 export interface StartApiOptions {
@@ -34,7 +35,8 @@ export async function startApi(
     throw error;
   }
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  configureHttpApp(app, { docsEnabled });
+  configureHttpApp(app, { docsEnabled, config });
+  configureRealtimeApp(app, config);
   app.enableShutdownHooks();
   await app.listen(options.listenPort ?? config.apiPort, config.apiHost);
   return app;

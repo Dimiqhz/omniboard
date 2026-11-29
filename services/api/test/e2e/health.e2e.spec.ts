@@ -9,17 +9,22 @@ import { AppModule } from '../../src/app.module.js';
 import { APP_CONFIG, parseAppConfig } from '../../src/infrastructure/config/app-config.js';
 import { RedisHealthProbe } from '../../src/infrastructure/redis/redis-health-probe.js';
 import { REDIS_CLIENT } from '../../src/infrastructure/redis/redis.module.js';
+import { TEST_AUTH_ENV } from './support/test-auth-env.js';
 
 const LEAKED_ERROR_TEXT = 'connect ECONNREFUSED redis://:pw@10.0.0.5:6379';
+
+const HIGH_HEALTH_LIMIT = '100000';
 
 const UNUSED_API_PORT = '3000';
 
 function testConfig() {
   return parseAppConfig({
+    ...TEST_AUTH_ENV,
     NODE_ENV: 'test',
     API_PORT: UNUSED_API_PORT,
     DATABASE_URL: process.env['DATABASE_URL'],
     REDIS_URL: process.env['REDIS_URL'],
+    HEALTH_LIMIT_PER_MINUTE: HIGH_HEALTH_LIMIT,
   });
 }
 

@@ -1,8 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+const contractsSource = fileURLToPath(
+  new URL('../../packages/contracts/src/index.ts', import.meta.url),
+);
+
 export default defineConfig({
   plugins: [react()],
+  envDir: '../..',
+  resolve: { alias: { '@omniboard/contracts': contractsSource } },
   server: { host: '127.0.0.1' },
   test: {
     environment: 'jsdom',

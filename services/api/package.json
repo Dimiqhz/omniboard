@@ -11,24 +11,30 @@
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "lint": "eslint .",
     "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate:deploy": "prisma migrate deploy",
-    "prisma:check-drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code"
+    "prisma:generate": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js generate",
+    "prisma:migrate:deploy": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js migrate deploy",
+    "prisma:check-drift": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code"
   },
   "dependencies": {
     "@nestjs/common": "11.2.11",
     "@nestjs/core": "11.2.11",
     "@nestjs/cqrs": "11.0.3",
     "@nestjs/platform-express": "11.2.11",
+    "@nestjs/platform-socket.io": "11.2.11",
     "@nestjs/swagger": "11.4.8",
+    "@nestjs/websockets": "11.2.11",
+    "@node-rs/argon2": "2.2.2",
     "@omniboard/contracts": "0.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@socket.io/redis-adapter": "8.3.0",
     "helmet": "8.3.0",
     "ioredis": "6.1.0",
+    "jose": "6.2.18",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "socket.io": "4.8.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -39,6 +45,7 @@
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "prisma": "7.10.1",
+    "socket.io-client": "4.8.3",
     "supertest": "7.3.2",
     "unplugin-swc": "2.0.0"
   }

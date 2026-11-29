@@ -61,3 +61,57 @@ export {
   type ApiErrorBody,
   type ApiErrorCode,
 } from './api-error/api-error-body.js';
+export { PERMISSIONS, permissionSchema, type Permission } from './rbac/permission.js';
+export { ROLE_PERMISSIONS, hasPermission } from './rbac/role-permissions.js';
+export {
+  DISPLAY_NAME_MAX_LENGTH,
+  EMAIL_MAX_LENGTH,
+  currentUserSchema,
+  displayNameSchema,
+  emailSchema,
+  type CurrentUser,
+} from './auth/current-user.js';
+export {
+  ORGANIZATION_NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  newPasswordSchema,
+  organizationNameSchema,
+  registerRequestSchema,
+  type RegisterRequest,
+} from './auth/register-request.js';
+export { loginRequestSchema, type LoginRequest } from './auth/login-request.js';
+export {
+  ACCESS_TOKEN_MAX_LENGTH,
+  sessionResponseSchema,
+  type SessionResponse,
+} from './auth/session-response.js';
+export {
+  REALTIME_SCHEMA_VERSION,
+  realtimeSchemaVersionSchema,
+} from './realtime/realtime-schema-version.js';
+export { ROOM_KINDS, roomSchema, type Room, type RoomKind } from './realtime/room.js';
+export {
+  CLIENT_INTENT_NAMES,
+  CURSOR_COORDINATE_LIMIT,
+  clientIntentSchemas,
+  type ClientIntentName,
+  type ClientIntents,
+} from './realtime/client-intents.js';
+export {
+  CURSOR_TTL_MS,
+  SERVER_EVENT_NAMES,
+  presenceParticipantSchema,
+  serverEventSchemas,
+  type PresenceParticipant,
+  type ServerEventName,
+  type ServerEvents,
+} from './realtime/server-events.js';
+export {
+  REALTIME_ERROR_CODES,
+  REALTIME_ERROR_MESSAGE_MAX_LENGTH,
+  intentAckSchema,
+  realtimeErrorCodeSchema,
+  type IntentAck,
+  type RealtimeErrorCode,
+} from './realtime/intent-ack.js';

@@ -12,6 +12,13 @@ import { GetCardHandler } from './application/cards/get-card.handler.js';
 import { GetCardHistoryHandler } from './application/cards/get-card-history.handler.js';
 import { MoveCardHandler } from './application/cards/move-card.handler.js';
 import { UpdateCardHandler } from './application/cards/update-card.handler.js';
+import { GetCurrentUserHandler } from './application/auth/get-current-user.handler.js';
+import { LoginHandler } from './application/auth/login.handler.js';
+import { LogoutAllHandler } from './application/auth/logout-all.handler.js';
+import { LogoutHandler } from './application/auth/logout.handler.js';
+import { RefreshSessionHandler } from './application/auth/refresh-session.handler.js';
+import { RegisterUserHandler } from './application/auth/register-user.handler.js';
+import { SessionIssuer } from './application/auth/session-issuer.js';
 import { CLOCK, type Clock } from './application/clock.port.js';
 import { CreateColumnHandler } from './application/columns/create-column.handler.js';
 import { DeleteColumnHandler } from './application/columns/delete-column.handler.js';
@@ -19,6 +26,7 @@ import { UpdateColumnHandler } from './application/columns/update-column.handler
 import { GetHealthHandler } from './application/health/get-health.handler.js';
 import { HEALTH_PROBES, type HealthProbe } from './application/health/health-probe.port.js';
 import { ID_GENERATOR, type IdGenerator } from './application/id-generator.port.js';
+import { AuthInfrastructureModule } from './infrastructure/auth/auth-infrastructure.module.js';
 import { ConfigModule } from './infrastructure/config/config.module.js';
 import { PostgresHealthProbe } from './infrastructure/postgres/postgres-health-probe.js';
 import { PostgresModule } from './infrastructure/postgres/postgres.module.js';
@@ -26,6 +34,7 @@ import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { RedisHealthProbe } from './infrastructure/redis/redis-health-probe.js';
 import { RedisModule } from './infrastructure/redis/redis.module.js';
 import { HttpModule } from './presentation/http/http.module.js';
+import { RealtimeModule } from './presentation/realtime/realtime.module.js';
 
 const KANBAN_HANDLERS = [
   CreateBoardHandler,
@@ -43,6 +52,15 @@ const KANBAN_HANDLERS = [
   GetCardHistoryHandler,
 ];
 
+const AUTH_HANDLERS = [
+  RegisterUserHandler,
+  LoginHandler,
+  RefreshSessionHandler,
+  LogoutHandler,
+  LogoutAllHandler,
+  GetCurrentUserHandler,
+];
+
 const systemClock: Clock = { now: () => new Date() };
 const uuidGenerator: IdGenerator = { next: () => randomUUID() };
 
@@ -54,11 +72,15 @@ const uuidGenerator: IdGenerator = { next: () => randomUUID() };
     PostgresModule,
     PrismaModule,
     RedisModule,
+    AuthInfrastructureModule,
     HttpModule,
+    RealtimeModule,
   ],
   providers: [
     GetHealthHandler,
     ...KANBAN_HANDLERS,
+    ...AUTH_HANDLERS,
+    SessionIssuer,
     { provide: CLOCK, useValue: systemClock },
     { provide: ID_GENERATOR, useValue: uuidGenerator },
     {

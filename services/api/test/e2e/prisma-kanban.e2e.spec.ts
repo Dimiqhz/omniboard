@@ -21,10 +21,15 @@ import { InvalidPositionError } from '../../src/domain/errors/invalid-position.e
 import { NotFoundError } from '../../src/domain/errors/not-found.error.js';
 import { VersionConflictError } from '../../src/domain/errors/version-conflict.error.js';
 import { WipLimitExceededError } from '../../src/domain/errors/wip-limit-exceeded.error.js';
-import { APP_CONFIG, type AppConfig } from '../../src/infrastructure/config/app-config.js';
+import {
+  APP_CONFIG,
+  parseAppConfig,
+  type AppConfig,
+} from '../../src/infrastructure/config/app-config.js';
 import type { PrismaClient } from '../../src/infrastructure/prisma/generated/client.js';
 import { PRISMA_CLIENT } from '../../src/infrastructure/prisma/prisma-client.provider.js';
 import { PrismaModule } from '../../src/infrastructure/prisma/prisma.module.js';
+import { TEST_AUTH_ENV } from './support/test-auth-env.js';
 
 const NOW = new Date('2026-11-26T09:00:00.000Z');
 
@@ -39,13 +44,13 @@ function databaseUrl(): string {
 }
 
 function testConfig(): AppConfig {
-  return {
-    nodeEnv: 'test',
-    apiHost: '127.0.0.1',
-    apiPort: 3000,
-    databaseUrl: databaseUrl(),
-    redisUrl: 'redis://127.0.0.1:6379',
-  };
+  return parseAppConfig({
+    ...TEST_AUTH_ENV,
+    NODE_ENV: 'test',
+    API_PORT: '3000',
+    DATABASE_URL: databaseUrl(),
+    REDIS_URL: 'redis://127.0.0.1:6379',
+  });
 }
 
 /** Awaits a rejection and returns it for assertions on the error class. */

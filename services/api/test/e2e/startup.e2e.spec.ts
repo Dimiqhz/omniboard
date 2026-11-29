@@ -5,8 +5,14 @@ import { apiErrorBodySchema, healthResponseSchema } from '@omniboard/contracts';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApi } from '../../src/bootstrap.js';
+import type { PrismaClient } from '../../src/infrastructure/prisma/generated/client.js';
+import { PRISMA_CLIENT } from '../../src/infrastructure/prisma/prisma-client.provider.js';
 import { REDIS_CLIENT } from '../../src/infrastructure/redis/redis-client.token.js';
 import { JSON_BODY_LIMIT_BYTES } from '../../src/presentation/http/configure-http-app.js';
+import { errorCodeOf } from './support/error-code.js';
+import { createBoard } from './support/kanban-requests.js';
+import { seedWorkspace } from './support/workspace-fixtures.js';
+import { TEST_AUTH_ENV } from './support/test-auth-env.js';
 
 const UNUSED_API_PORT = '3000';
 
@@ -16,6 +22,7 @@ describe('API startup (e2e)', () => {
 
   beforeAll(async () => {
     const env = {
+      ...TEST_AUTH_ENV,
       NODE_ENV: 'test',
       API_PORT: UNUSED_API_PORT,
       DATABASE_URL: process.env['DATABASE_URL'],
@@ -46,8 +53,26 @@ describe('API startup (e2e)', () => {
     expect(healthResponseSchema.parse(await response.json()).status).toBe('ok');
   });
 
-  it('translates a domain error into 404 NOT_FOUND through the production setup', async () => {
+  it('refuses a request without an access token with 401 through the production setup', async () => {
     const response = await fetch(`${baseUrl}/boards/${randomUUID()}`);
+
+    expect(response.status).toBe(401);
+    expect(errorCodeOf(await response.json())).toBe('INVALID_SESSION');
+  });
+
+  it('translates a domain error into 404 NOT_FOUND through the production setup', async () => {
+    if (app === undefined) throw new Error('The API is not started.');
+    const running = {
+      app,
+      server: app.getHttpServer(),
+      prisma: app.get<PrismaClient>(PRISMA_CLIENT),
+    };
+    const { owner, projectId } = await seedWorkspace(running);
+    const board = await createBoard(owner.http, projectId);
+
+    const response = await fetch(`${baseUrl}/boards/${board.id}/cards/${randomUUID()}`, {
+      headers: { Authorization: `Bearer ${owner.accessToken}` },
+    });
 
     expect(response.status).toBe(404);
     expect(apiErrorBodySchema.parse(await response.json()).error.code).toBe('NOT_FOUND');

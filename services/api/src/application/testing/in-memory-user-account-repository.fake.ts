@@ -1,0 +1,64 @@
+import type { CurrentUser, MembershipRole } from '@omniboard/contracts';
+import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
+import type { NewAccount } from '../../domain/identity/new-account.js';
+import type {
+  StoredUserCredentials,
+  UserAccountRepository,
+} from '../auth/user-account-repository.port.js';
+
+export interface StoredOrganization {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+}
+
+export interface StoredMembership {
+  readonly organizationId: string;
+  readonly userId: string;
+  readonly role: MembershipRole;
+}
+
+export class InMemoryUserAccountRepository implements UserAccountRepository {
+  readonly users = new Map<string, StoredUserCredentials>();
+  readonly organizations = new Map<string, StoredOrganization>();
+  readonly memberships: StoredMembership[] = [];
+  /**
+   * Makes the next `createWithOrganization` fail after the user row is inserted, to test atomicity.
+   */
+  failAfterUserInsert = false;
+
+  findCredentialsByEmail(email: string): Promise<StoredUserCredentials | null> {
+    const found = [...this.users.values()].find((user) => user.email === email);
+    return Promise.resolve(found ?? null);
+  }
+
+  findById(userId: string): Promise<CurrentUser | null> {
+    const found = this.users.get(userId);
+    if (found === undefined) return Promise.resolve(null);
+    return Promise.resolve({ id: found.id, email: found.email, displayName: found.displayName });
+  }
+
+  createWithOrganization(account: NewAccount): Promise<void> {
+    const { user, organization, ownerRole } = account;
+    const isTaken = [...this.users.values()].some((stored) => stored.email === user.email);
+    if (isTaken) return Promise.reject(new EmailTakenError('Email is already registered.'));
+    this.users.set(user.id, {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      passwordHash: user.passwordHash,
+    });
+    if (this.failAfterUserInsert) {
+      this.users.delete(user.id);
+      return Promise.reject(new Error('transaction rolled back'));
+    }
+    this.organizations.set(organization.id, { ...organization });
+    this.memberships.push({ organizationId: organization.id, userId: user.id, role: ownerRole });
+    return Promise.resolve();
+  }
+
+  /** Seeds a user directly, like data that predates passwords (`passwordHash: null`). */
+  seedUser(user: StoredUserCredentials): void {
+    this.users.set(user.id, user);
+  }
+}

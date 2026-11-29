@@ -16,6 +16,14 @@ enum MembershipRole {
   @@map("membership_role")
 }
 
+enum LoginOutcome {
+  success
+  invalid_credentials
+  rate_limited
+
+  @@map("login_outcome")
+}
+
 enum CardEventType {
   created
   updated
@@ -35,12 +43,14 @@ model Organization {
 }
 
 model User {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email       String       @unique
-  displayName String       @map("display_name")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  memberships Membership[]
-  cardEvents  CardEvent[]
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String       @unique
+  displayName  String       @map("display_name")
+  passwordHash String?      @map("password_hash")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships  Membership[]
+  cardEvents   CardEvent[]
+  loginEvents  LoginEvent[]
 
   @@map("users")
 }
@@ -134,4 +144,18 @@ model CardEvent {
   @@index([cardId, occurredAt, id])
   @@index([boardId, occurredAt])
   @@map("card_events")
+}
+
+model LoginEvent {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String?      @map("user_id") @db.Uuid
+  outcome    LoginOutcome
+  ip         String
+  userAgent  String       @map("user_agent") @db.VarChar(256)
+  occurredAt DateTime     @map("occurred_at") @db.Timestamptz(3)
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt])
+  @@index([userId])
+  @@map("login_events")
 }
