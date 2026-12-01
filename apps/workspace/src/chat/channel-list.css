@@ -1,0 +1,106 @@
+.ob-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-16);
+  min-height: 0;
+  padding: var(--ob-space-16) var(--ob-space-12);
+  overflow-y: auto;
+  border-right: 1px solid var(--ob-color-border-default);
+}
+
+.ob-channel-list__project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-4);
+}
+
+.ob-channel-list__project-label {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-channel-list__select {
+  height: var(--ob-size-control-md);
+  padding: 0 var(--ob-space-8);
+  border: 1px solid var(--ob-color-border-strong);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-base);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-control);
+}
+
+.ob-channel-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-4);
+}
+
+.ob-channel-section__title {
+  padding: 0 var(--ob-space-8);
+  font: var(--ob-font-heading-small);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-channel-section__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-channel-section__note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ob-space-8);
+  padding: 0 var(--ob-space-8);
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-channel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-space-8);
+  min-height: var(--ob-size-nav-item);
+  padding: 0 var(--ob-space-8);
+  border-radius: var(--ob-radius-2);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-body);
+  text-decoration: none;
+}
+
+.ob-channel:hover {
+  background: var(--ob-color-bg-hover);
+}
+
+.ob-channel[aria-current='page'] {
+  background: var(--ob-color-bg-selected);
+  font: var(--ob-font-body-strong);
+}
+
+.ob-channel__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ob-channel__hash {
+  margin-right: var(--ob-space-4);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-channel__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-space-4);
+  font: var(--ob-font-mono-label);
+}
+
+.ob-channel__mentions {
+  color: var(--ob-color-text-on-accent);
+  padding: 0 var(--ob-space-4);
+  border-radius: var(--ob-radius-1);
+  background: var(--ob-color-accent-fill);
+  font: inherit;
+}

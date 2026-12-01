@@ -46,7 +46,13 @@ describe('DeleteCardHandler', () => {
 
   it('keeps the history of the deleted card', async () => {
     const { kit, handler } = setup();
-    const creator = new CreateCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
+    const creator = new CreateCardHandler(
+      kit.unitOfWork,
+      kit.ids,
+      kit.clock,
+      kit.eventBus,
+      kit.assignees,
+    );
     const created = await creator.execute(
       new CreateCardCommand(BOARD_ID, {
         columnId: COLUMN_ID,

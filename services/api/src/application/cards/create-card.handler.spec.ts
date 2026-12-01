@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CardCreated } from '../../domain/card/card-created.event.js';
 import { MAX_CARDS_PER_BOARD } from '../../domain/card/card.js';
+import { AssigneeNotMemberError } from '../../domain/errors/assignee-not-member.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
 import { WipLimitExceededError } from '../../domain/errors/wip-limit-exceeded.error.js';
 import { FIXED_CLOCK_START } from '../testing/fixed-clock.fake.js';
-import { createKanbanTestKit } from '../testing/kanban-test-kit.fake.js';
+import { createKanbanTestKit, TEST_PROJECT_ID } from '../testing/kanban-test-kit.fake.js';
 import { seedBoard, seedCard, seedColumn } from '../testing/seed-kanban.fake.js';
 import { SequentialIdGenerator } from '../testing/sequential-id-generator.fake.js';
 import { CreateCardCommand } from './create-card.command.js';
@@ -29,7 +30,13 @@ function setup() {
   seedColumn(kit, { id: TODO_ID, boardId: BOARD_ID, rank: 'G' });
   seedColumn(kit, { id: DOING_ID, boardId: BOARD_ID, rank: 'V', wipLimit: 1 });
   seedColumn(kit, { id: FOREIGN_COLUMN_ID, boardId: OTHER_BOARD_ID, rank: 'G' });
-  const handler = new CreateCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
+  const handler = new CreateCardHandler(
+    kit.unitOfWork,
+    kit.ids,
+    kit.clock,
+    kit.eventBus,
+    kit.assignees,
+  );
   return { kit, handler };
 }
 
@@ -231,6 +238,107 @@ describe('CreateCardHandler', () => {
         new CreateCardCommand(BOARD_ID, { columnId: TODO_ID, title: '   ', description: '' }),
       ),
     ).rejects.toThrow(InvalidNameError);
+
+    expect(kit.store.cards.size).toBe(0);
+    expect(kit.eventBus.published).toEqual([]);
+  });
+});
+
+describe('CreateCardHandler: assignee, labels and key', () => {
+  const USER_ID = '5f1c0e9a-7b24-4d3e-8a61-2c9d4b7e0f13';
+
+  function withAssignee(extra: { assigneeId?: string | null; labels?: string[] }) {
+    return new CreateCardCommand(BOARD_ID, {
+      columnId: TODO_ID,
+      title: 'Починить деплой',
+      description: '',
+      ...extra,
+    });
+  }
+
+  it('stores the assignee and the labels and returns them', async () => {
+    const { kit, handler } = setup();
+    kit.assignees.allow(BOARD_ID, USER_ID);
+
+    const dto = await handler.execute(
+      withAssignee({ assigneeId: USER_ID, labels: [' backend ', 'срочно'] }),
+    );
+
+    expect(dto).toMatchObject({ assigneeId: USER_ID, labels: ['backend', 'срочно'] });
+    expect(kit.store.cards.get(dto.id)).toMatchObject({
+      assigneeId: USER_ID,
+      labels: ['backend', 'срочно'],
+    });
+  });
+
+  it('gives a card without them no assignee and no labels, and asks nobody about membership', async () => {
+    const { kit, handler } = setup();
+
+    const dto = await handler.execute(create(TODO_ID));
+
+    expect(dto).toMatchObject({ assigneeId: null, labels: [] });
+    expect(kit.assignees.lookups).toEqual([]);
+  });
+
+  it('accepts an explicit null assignee without a membership lookup', async () => {
+    const { kit, handler } = setup();
+
+    const dto = await handler.execute(withAssignee({ assigneeId: null }));
+
+    expect(dto.assigneeId).toBeNull();
+    expect(kit.assignees.lookups).toEqual([]);
+  });
+
+  it('issues consecutive project-wide numbers and keys from the project key', async () => {
+    const { kit, handler } = setup();
+    kit.store.projectKeys.set(TEST_PROJECT_ID, 'OMNI');
+
+    const first = await handler.execute(create(TODO_ID));
+    const second = await handler.execute(create(TODO_ID));
+
+    expect([first.number, first.key]).toEqual([1, 'OMNI-1']);
+    expect([second.number, second.key]).toEqual([2, 'OMNI-2']);
+  });
+
+  it('numbers cards of different boards of one project in one sequence', async () => {
+    const { kit, handler } = setup();
+    const first = await handler.execute(create(TODO_ID));
+
+    const second = await handler.execute(
+      new CreateCardCommand(OTHER_BOARD_ID, {
+        columnId: FOREIGN_COLUMN_ID,
+        title: 'Другая доска',
+        description: '',
+      }),
+    );
+
+    expect([first.number, second.number]).toEqual([1, 2]);
+    expect(kit.store.cards.size).toBe(2);
+  });
+
+  it('rejects an assignee outside the organization and writes nothing', async () => {
+    const { kit, handler } = setup();
+
+    const outcome = handler.execute(withAssignee({ assigneeId: USER_ID }));
+
+    await expect(outcome).rejects.toThrow(AssigneeNotMemberError);
+    await expect(outcome).rejects.toThrow(NotFoundError);
+    expect(kit.assignees.lookups).toEqual([{ boardId: BOARD_ID, userId: USER_ID }]);
+    expect(kit.unitOfWork.committedRuns).toBe(0);
+    expect(kit.store.cards.size).toBe(0);
+    expect(kit.eventBus.published).toEqual([]);
+  });
+
+  it.each([
+    ['more than ten', Array.from({ length: 11 }, (_, index) => `l${String(index)}`)],
+    ['a repeated one', ['bug', 'bug']],
+    ['an empty one', ['   ']],
+    ['one with U+0000', ['a\u0000b']],
+    ['one over 32 characters', ['x'.repeat(33)]],
+  ])('rejects labels with %s and writes nothing', async (_label, labels) => {
+    const { kit, handler } = setup();
+
+    await expect(handler.execute(withAssignee({ labels }))).rejects.toThrow(InvalidNameError);
 
     expect(kit.store.cards.size).toBe(0);
     expect(kit.eventBus.published).toEqual([]);

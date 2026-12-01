@@ -15,6 +15,10 @@ const FOREIGN_KEY_VIOLATION = '23503';
 const RANK_CARD_INDEX = 'cards_column_id_rank_active_key';
 const RANK_COLUMN_INDEX = 'columns_board_id_rank_active_key';
 const WIP_LIMIT_CHECK = 'columns_wip_limit_range';
+const LABELS_COUNT_CHECK = 'cards_labels_count';
+const NUMBER_POSITIVE_CHECK = 'cards_number_positive';
+const ASSIGNEE_FK = 'cards_assignee_id_fkey';
+const CARD_BOARD_FK = 'cards_board_id_fkey';
 
 function databaseUrl(): string {
   const url = process.env['DATABASE_URL'];
@@ -26,7 +30,6 @@ function databaseUrl(): string {
   return url;
 }
 
-/** Expects a database rejection with the given SQLSTATE and constraint name, if known. */
 async function expectDatabaseError(
   promise: Promise<unknown>,
   code: string,
@@ -95,7 +98,11 @@ describe('Prisma schema constraints (e2e)', () => {
   });
 
   afterAll(async () => {
-    await pool.query('DELETE FROM cards WHERE board_id = $1', [boardId]);
+    await pool.query(
+      `DELETE FROM cards WHERE board_id IN (
+         SELECT b.id FROM boards b JOIN projects p ON p.id = b.project_id WHERE p.organization_id = $1)`,
+      [organizationId],
+    );
     await pool.query('DELETE FROM projects WHERE organization_id = $1', [organizationId]);
     await pool.query('DELETE FROM organizations WHERE id = $1', [organizationId]);
     await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
@@ -159,6 +166,204 @@ describe('Prisma schema constraints (e2e)', () => {
       );
 
       expect(result.rows).toEqual([{ less: true }]);
+    });
+  });
+
+  describe('cards.number', () => {
+    async function newProjectBoard(key: string): Promise<{ projectId: string; boardId: string }> {
+      const projectId = await insertOne(
+        'INSERT INTO projects (organization_id, key, name) VALUES ($1, $2, $3)',
+        [organizationId, key, 'Проект'],
+      );
+      const board = await insertOne('INSERT INTO boards (project_id, name) VALUES ($1, $2)', [
+        projectId,
+        'Доска',
+      ]);
+      return { projectId, boardId: board };
+    }
+
+    async function insertNumberedCard(boardOfCard: string, rank: string, archived = false) {
+      const column = await insertOne(
+        'INSERT INTO columns (board_id, name, rank) VALUES ($1, $2, $3)',
+        [boardOfCard, 'Колонка', rank],
+      );
+      return insertOne(
+        `INSERT INTO cards (board_id, column_id, title, rank, archived_at)
+         VALUES ($1, $2, 'Карточка', 'a0', CASE WHEN $3::boolean THEN now() END)`,
+        [boardOfCard, column, archived],
+      );
+    }
+
+    async function numberOf(cardId: string): Promise<number> {
+      const result = await pool.query<{ number: number }>(
+        'SELECT number FROM cards WHERE id = $1',
+        [cardId],
+      );
+      return result.rows[0]?.number ?? Number.NaN;
+    }
+
+    it('issues 1, 2, 3 in insertion order within a project, also across its boards', async () => {
+      const { projectId, boardId: first } = await newProjectBoard('NUM1');
+      const second = await insertOne('INSERT INTO boards (project_id, name) VALUES ($1, $2)', [
+        projectId,
+        'Вторая доска',
+      ]);
+
+      const numbers = [
+        await numberOf(await insertNumberedCard(first, 'n1')),
+        await numberOf(await insertNumberedCard(second, 'n2')),
+        await numberOf(await insertNumberedCard(first, 'n3')),
+      ];
+
+      expect(numbers).toEqual([1, 2, 3]);
+    });
+
+    it('counts each project on its own', async () => {
+      const one = await newProjectBoard('NUM2');
+      const other = await newProjectBoard('NUM3');
+      await insertNumberedCard(one.boardId, 'p1');
+      await insertNumberedCard(one.boardId, 'p2');
+
+      expect(await numberOf(await insertNumberedCard(other.boardId, 'p3'))).toBe(1);
+    });
+
+    it('never reuses the number of an archived card', async () => {
+      const { boardId: target } = await newProjectBoard('NUM4');
+      const archived = await insertNumberedCard(target, 'r1', true);
+
+      const next = await insertNumberedCard(target, 'r2');
+
+      expect([await numberOf(archived), await numberOf(next)]).toEqual([1, 2]);
+    });
+
+    it('moves the counter of the project with every card', async () => {
+      const { projectId, boardId: target } = await newProjectBoard('NUM5');
+      await insertNumberedCard(target, 'c1');
+      await insertNumberedCard(target, 'c2');
+
+      const result = await pool.query<{ card_counter: number }>(
+        'SELECT card_counter FROM projects WHERE id = $1',
+        [projectId],
+      );
+
+      expect(result.rows).toEqual([{ card_counter: 2 }]);
+    });
+
+    it('gives parallel inserts into one project different numbers', async () => {
+      const { boardId: target } = await newProjectBoard('NUM6');
+      const column = await insertOne(
+        'INSERT INTO columns (board_id, name, rank) VALUES ($1, $2, $3)',
+        [target, 'Колонка', 'par'],
+      );
+
+      const ids = await Promise.all(
+        Array.from({ length: 20 }, (_, index) =>
+          insertOne(
+            "INSERT INTO cards (board_id, column_id, title, rank) VALUES ($1, $2, 'К', $3)",
+            [target, column, `r${String(index).padStart(2, '0')}`],
+          ),
+        ),
+      );
+
+      const numbers = await Promise.all(ids.map((id) => numberOf(id)));
+      expect([...numbers].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 20 }, (_, index) => index + 1),
+      );
+    });
+
+    it('rejects an explicit number below 1', async () => {
+      const { boardId: target } = await newProjectBoard('NUM7');
+      const column = await insertOne(
+        'INSERT INTO columns (board_id, name, rank) VALUES ($1, $2, $3)',
+        [target, 'Колонка', 'neg'],
+      );
+
+      await expectDatabaseError(
+        pool.query(
+          "INSERT INTO cards (board_id, column_id, title, rank, number) VALUES ($1, $2, 'К', 'a0', -1)",
+          [target, column],
+        ),
+        CHECK_VIOLATION,
+        NUMBER_POSITIVE_CHECK,
+      );
+    });
+
+    it('reports a card of a board that does not exist as a foreign key violation', async () => {
+      const columnId = await insertColumn('no-board-col');
+
+      await expectDatabaseError(
+        pool.query(
+          "INSERT INTO cards (board_id, column_id, title, rank) VALUES ($1, $2, 'К', 'a0')",
+          [randomUUID(), columnId],
+        ),
+        FOREIGN_KEY_VIOLATION,
+        CARD_BOARD_FK,
+      );
+    });
+  });
+
+  describe('cards.assignee_id and cards.labels', () => {
+    function insertCardWith(
+      columnId: string,
+      rank: string,
+      assigneeId: string | null,
+      labels: string[],
+    ) {
+      return insertOne(
+        `INSERT INTO cards (board_id, column_id, title, rank, assignee_id, labels)
+         VALUES ($1, $2, 'К', $3, $4, $5)`,
+        [boardId, columnId, rank, assigneeId, labels],
+      );
+    }
+
+    it('defaults to no assignee and no labels', async () => {
+      const columnId = await insertColumn('defaults-col');
+      const cardId = await insertCard(columnId, 'a0');
+
+      const result = await pool.query<{ assignee_id: string | null; labels: string[] }>(
+        'SELECT assignee_id, labels FROM cards WHERE id = $1',
+        [cardId],
+      );
+
+      expect(result.rows).toEqual([{ assignee_id: null, labels: [] }]);
+    });
+
+    it('accepts ten labels and rejects eleven', async () => {
+      const columnId = await insertColumn('labels-col');
+      const labels = Array.from({ length: 11 }, (_, index) => `l${String(index)}`);
+
+      await expect(insertCardWith(columnId, 'a0', null, labels.slice(0, 10))).resolves.toEqual(
+        expect.any(String),
+      );
+      await expectDatabaseError(
+        insertCardWith(columnId, 'a1', null, labels),
+        CHECK_VIOLATION,
+        LABELS_COUNT_CHECK,
+      );
+    });
+
+    it('rejects an assignee that is not a user', async () => {
+      const columnId = await insertColumn('assignee-fk-col');
+
+      await expectDatabaseError(
+        insertCardWith(columnId, 'a0', randomUUID(), []),
+        FOREIGN_KEY_VIOLATION,
+        ASSIGNEE_FK,
+      );
+    });
+
+    it('clears the assignee of the cards of a user that is deleted', async () => {
+      const columnId = await insertColumn('assignee-set-null-col');
+      const userId = await insertUser(`gone-${randomUUID()}@example.com`, 'Ушедший');
+      const cardId = await insertCardWith(columnId, 'a0', userId, ['bug']);
+
+      await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+
+      const result = await pool.query<{ assignee_id: string | null; labels: string[] }>(
+        'SELECT assignee_id, labels FROM cards WHERE id = $1',
+        [cardId],
+      );
+      expect(result.rows).toEqual([{ assignee_id: null, labels: ['bug'] }]);
     });
   });
 
@@ -357,6 +562,267 @@ describe('Prisma schema constraints (e2e)', () => {
         UNIQUE_VIOLATION,
         'memberships_pkey',
       );
+    });
+  });
+
+  describe('chat tables', () => {
+    const CHANNEL_SHAPE_CHECK = 'chat_channels_kind_shape';
+    const LAST_SEQ_CHECK = 'chat_channels_last_seq_non_negative';
+    const DIRECT_KEY_INDEX = 'chat_channels_direct_key_key';
+    const CHANNEL_NAME_INDEX = 'chat_channels_project_id_name_key';
+    const MESSAGE_SEQ_INDEX = 'chat_messages_channel_id_seq_key';
+    const CLIENT_MESSAGE_INDEX = 'chat_messages_author_id_client_message_id_key';
+    const SEQ_POSITIVE_CHECK = 'chat_messages_seq_positive';
+    const BODY_LENGTH_CHECK = 'chat_messages_body_length';
+    const CARD_IDS_CHECK = 'chat_messages_card_ids_max';
+    const READ_CURSOR_CHECK = 'chat_read_cursors_non_negative';
+    const MENTION_PRIMARY_KEY = 'chat_message_mentions_pkey';
+    const MESSAGE_CHANNEL_FK = 'chat_messages_channel_id_fkey';
+
+    let chatProjectId: string;
+    let authorId: string;
+
+    beforeAll(async () => {
+      chatProjectId = await insertOne(
+        'INSERT INTO projects (organization_id, key, name) VALUES ($1, $2, $3)',
+        [organizationId, 'CHAT', 'Проект чата'],
+      );
+      authorId = await insertUser(`chat-${randomUUID()}@example.test`, 'Анна Соколова');
+    });
+
+    function insertProjectChannel(name = `канал-${randomUUID()}`): Promise<string> {
+      return insertOne(
+        `INSERT INTO chat_channels (organization_id, project_id, kind, name)
+         VALUES ($1, $2, 'project', $3)`,
+        [organizationId, chatProjectId, name],
+      );
+    }
+
+    function insertMessage(
+      channelId: string,
+      seq: number,
+      overrides: { body?: string; clientMessageId?: string; cardIds?: string[] } = {},
+    ): Promise<string> {
+      return insertOne(
+        `INSERT INTO chat_messages (channel_id, seq, author_id, client_message_id, body, card_ids)
+         VALUES ($1, $2, $3, $4, $5, $6::uuid[])`,
+        [
+          channelId,
+          seq,
+          authorId,
+          overrides.clientMessageId ?? randomUUID(),
+          overrides.body ?? 'Привет',
+          overrides.cardIds ?? [],
+        ],
+      );
+    }
+
+    it('starts a channel at position 0 with a time of creation', async () => {
+      const channelId = await insertProjectChannel();
+
+      const { rows } = await pool.query<{ last_seq: string; created_at: Date }>(
+        'SELECT last_seq, created_at FROM chat_channels WHERE id = $1',
+        [channelId],
+      );
+
+      expect(rows[0]?.last_seq).toBe('0');
+      expect(rows[0]?.created_at).toBeInstanceOf(Date);
+    });
+
+    describe('chat_channels', () => {
+      it.each([
+        ['a project channel without a name', 'project', true, null, null],
+        ['a project channel without a project', 'project', false, 'имя', null],
+        ['a project channel with a pair key', 'project', true, 'имя', 'a:b'],
+        ['a direct channel with a project', 'direct', true, null, 'a:b'],
+        ['a direct channel with a name', 'direct', false, 'имя', 'a:b'],
+        ['a direct channel without a pair key', 'direct', false, null, null],
+      ])('rejects %s', async (_label, kind, hasProject, name, directKey) => {
+        await expectDatabaseError(
+          pool.query(
+            `INSERT INTO chat_channels (organization_id, kind, project_id, name, direct_key)
+             VALUES ($1, $2::chat_channel_kind, CASE WHEN $3::boolean THEN $4::uuid END, $5, $6)`,
+            [organizationId, kind, hasProject, chatProjectId, name, directKey],
+          ),
+          CHECK_VIOLATION,
+          CHANNEL_SHAPE_CHECK,
+        );
+      });
+
+      it('rejects a negative last position', async () => {
+        const channelId = await insertProjectChannel();
+
+        await expectDatabaseError(
+          pool.query('UPDATE chat_channels SET last_seq = -1 WHERE id = $1', [channelId]),
+          CHECK_VIOLATION,
+          LAST_SEQ_CHECK,
+        );
+      });
+
+      it('has one channel per pair key and one per name in a project', async () => {
+        const key = `${randomUUID()}:${randomUUID()}`;
+        await pool.query(
+          `INSERT INTO chat_channels (organization_id, kind, direct_key) VALUES ($1, 'direct', $2)`,
+          [organizationId, key],
+        );
+        const name = `имя-${randomUUID()}`;
+        await insertProjectChannel(name);
+
+        await expectDatabaseError(
+          pool.query(
+            `INSERT INTO chat_channels (organization_id, kind, direct_key) VALUES ($1, 'direct', $2)`,
+            [organizationId, key],
+          ),
+          UNIQUE_VIOLATION,
+          DIRECT_KEY_INDEX,
+        );
+        await expectDatabaseError(insertProjectChannel(name), UNIQUE_VIOLATION, CHANNEL_NAME_INDEX);
+      });
+
+      it('lets many direct channels exist, none having a project name', async () => {
+        await pool.query(
+          `INSERT INTO chat_channels (organization_id, kind, direct_key) VALUES ($1, 'direct', $2)`,
+          [organizationId, `${randomUUID()}:x`],
+        );
+        await expect(
+          pool.query(
+            `INSERT INTO chat_channels (organization_id, kind, direct_key) VALUES ($1, 'direct', $2)`,
+            [organizationId, `${randomUUID()}:y`],
+          ),
+        ).resolves.toBeDefined();
+      });
+    });
+
+    describe('chat_messages', () => {
+      it('has one message per position of a channel', async () => {
+        const channelId = await insertProjectChannel();
+        await insertMessage(channelId, 1);
+
+        await expectDatabaseError(insertMessage(channelId, 1), UNIQUE_VIOLATION, MESSAGE_SEQ_INDEX);
+        await expect(insertMessage(channelId, 2)).resolves.toBeDefined();
+      });
+
+      it('has one message per client id of an author, in whatever channel', async () => {
+        const first = await insertProjectChannel();
+        const second = await insertProjectChannel();
+        const clientMessageId = randomUUID();
+        await insertMessage(first, 1, { clientMessageId });
+
+        await expectDatabaseError(
+          insertMessage(second, 1, { clientMessageId }),
+          UNIQUE_VIOLATION,
+          CLIENT_MESSAGE_INDEX,
+        );
+      });
+
+      it('rejects a position below 1', async () => {
+        const channelId = await insertProjectChannel();
+
+        await expectDatabaseError(insertMessage(channelId, 0), CHECK_VIOLATION, SEQ_POSITIVE_CHECK);
+      });
+
+      it.each([
+        ['an empty body', ''],
+        ['a body of 4001 characters', 'я'.repeat(4001)],
+      ])('rejects %s', async (_label, body) => {
+        const channelId = await insertProjectChannel();
+
+        await expectDatabaseError(
+          insertMessage(channelId, 1, { body }),
+          CHECK_VIOLATION,
+          BODY_LENGTH_CHECK,
+        );
+      });
+
+      it('accepts a body of 4000 characters and rejects U+0000, which text cannot hold', async () => {
+        const channelId = await insertProjectChannel();
+
+        await expect(
+          insertMessage(channelId, 1, { body: 'я'.repeat(4000) }),
+        ).resolves.toBeDefined();
+        const error: unknown = await insertMessage(channelId, 2, { body: 'a\u0000b' }).then(
+          () => undefined,
+          (reason: unknown) => reason,
+        );
+        expect(error).toBeInstanceOf(Error);
+      });
+
+      it('accepts 10 linked cards and rejects 11', async () => {
+        const channelId = await insertProjectChannel();
+        const cards = (count: number) => Array.from({ length: count }, () => randomUUID());
+
+        await expect(insertMessage(channelId, 1, { cardIds: cards(10) })).resolves.toBeDefined();
+        await expectDatabaseError(
+          insertMessage(channelId, 2, { cardIds: cards(11) }),
+          CHECK_VIOLATION,
+          CARD_IDS_CHECK,
+        );
+      });
+
+      it('rejects a message of a channel that does not exist', async () => {
+        await expectDatabaseError(
+          insertMessage(randomUUID(), 1),
+          FOREIGN_KEY_VIOLATION,
+          MESSAGE_CHANNEL_FK,
+        );
+      });
+    });
+
+    describe('mentions and read positions', () => {
+      it('has one mention per person of a message', async () => {
+        const channelId = await insertProjectChannel();
+        const messageId = await insertMessage(channelId, 1);
+        const insertMention = () =>
+          pool.query(
+            `INSERT INTO chat_message_mentions (message_id, user_id, channel_id, seq)
+             VALUES ($1, $2, $3, 1)`,
+            [messageId, authorId, channelId],
+          );
+        await insertMention();
+
+        await expectDatabaseError(insertMention(), UNIQUE_VIOLATION, MENTION_PRIMARY_KEY);
+      });
+
+      it('rejects a negative read position', async () => {
+        const channelId = await insertProjectChannel();
+
+        await expectDatabaseError(
+          pool.query(
+            `INSERT INTO chat_read_cursors (channel_id, user_id, last_read_seq) VALUES ($1, $2, -1)`,
+            [channelId, authorId],
+          ),
+          CHECK_VIOLATION,
+          READ_CURSOR_CHECK,
+        );
+      });
+    });
+
+    it('removes messages, mentions, read positions and members together with their channel', async () => {
+      const channelId = await insertProjectChannel();
+      const messageId = await insertMessage(channelId, 1);
+      await pool.query(
+        `INSERT INTO chat_message_mentions (message_id, user_id, channel_id, seq) VALUES ($1, $2, $3, 1)`,
+        [messageId, authorId, channelId],
+      );
+      await pool.query(
+        `INSERT INTO chat_read_cursors (channel_id, user_id, last_read_seq) VALUES ($1, $2, 1)`,
+        [channelId, authorId],
+      );
+      await pool.query(`INSERT INTO chat_channel_members (channel_id, user_id) VALUES ($1, $2)`, [
+        channelId,
+        authorId,
+      ]);
+
+      await pool.query('DELETE FROM chat_channels WHERE id = $1', [channelId]);
+
+      const counts = await pool.query<{ total: string }>(
+        `SELECT (SELECT count(*) FROM chat_messages WHERE channel_id = $1)
+              + (SELECT count(*) FROM chat_message_mentions WHERE channel_id = $1)
+              + (SELECT count(*) FROM chat_read_cursors WHERE channel_id = $1)
+              + (SELECT count(*) FROM chat_channel_members WHERE channel_id = $1) AS total`,
+        [channelId],
+      );
+      expect(counts.rows[0]?.total).toBe('0');
     });
   });
 });

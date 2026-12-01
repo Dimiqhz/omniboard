@@ -11,7 +11,6 @@ import { REQUIRED_PERMISSION_KEY } from './require-permission.decorator.js';
 
 type ControllerClass = abstract new (...args: never[]) => object;
 
-/** Every route handler of a controller, that is, each method with route metadata. */
 function routeHandlers(controller: ControllerClass): Map<string, () => unknown> {
   const handlers = new Map<string, () => unknown>();
   for (const name of Object.getOwnPropertyNames(controller.prototype)) {
@@ -66,6 +65,8 @@ const PUBLIC_AUTH_ROUTES = [
   'getStylesheet',
   'showLogin',
   'showRegister',
+  'showPolicy',
+  'showConsent',
   'submitLogin',
   'submitRegister',
   'refresh',

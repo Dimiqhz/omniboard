@@ -6,5 +6,6 @@ export class RegisterUserCommand implements ICommand {
     readonly password: string,
     readonly displayName: string,
     readonly organizationName: string,
+    readonly hasConsent: boolean,
   ) {}
 }

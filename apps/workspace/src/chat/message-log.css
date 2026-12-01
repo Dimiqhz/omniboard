@@ -1,0 +1,48 @@
+.ob-message-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ob-message-log__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--ob-space-8) 0;
+  overflow-y: auto;
+  list-style: none;
+  overflow-anchor: none;
+}
+
+.ob-message-log__older {
+  display: flex;
+  justify-content: center;
+  padding: var(--ob-space-8) 0 0;
+}
+
+.ob-message-log__note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ob-space-12);
+  padding: var(--ob-space-16) var(--ob-space-24);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-message-log__new {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-12);
+  padding: var(--ob-space-4) var(--ob-space-24);
+  font: var(--ob-font-mono-label);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-message-log__new::before,
+.ob-message-log__new::after {
+  flex: 1;
+  height: 1px;
+  background: var(--ob-color-border-default);
+  content: '';
+}

@@ -1,0 +1,4 @@
+.ob-theme-switch {
+  display: inline-flex;
+  gap: var(--ob-space-2);
+}

@@ -42,6 +42,7 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
               displayName: user.displayName,
               passwordHash: user.passwordHash,
               createdAt: user.createdAt,
+              consentGivenAt: user.consentGivenAt,
             },
           });
         } catch (error) {

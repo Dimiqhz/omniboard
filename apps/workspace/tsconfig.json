@@ -9,7 +9,10 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
     "noEmit": true,
-    "paths": { "@omniboard/contracts": ["../../packages/contracts/src/index.ts"] },
+    "paths": {
+      "@omniboard/contracts": ["../../packages/contracts/src/index.ts"],
+      "@omniboard/tokens": ["../../packages/tokens/src/index.ts"]
+    },
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },

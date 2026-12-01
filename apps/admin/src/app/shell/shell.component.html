@@ -1,0 +1,39 @@
+<div class="shell">
+  <aside class="shell__side">
+    <div class="shell__brand">
+      <span class="shell__logo">OmniBoard</span>
+      <span class="shell__portal">администрирование</span>
+    </div>
+    <nav aria-label="Разделы администрирования">
+      <ul class="shell__nav">
+        @for (section of sections; track section.path) {
+          <li>
+            <a
+              class="shell__nav-item"
+              [routerLink]="'/' + section.path"
+              routerLinkActive="shell__nav-item--current"
+              ariaCurrentWhenActive="page"
+            >
+              {{ section.label }}
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+    @if (user(); as account) {
+      <div class="shell__account">
+        <b class="user-name">{{ account.displayName }}</b>
+        <span class="user-email">{{ account.email }}</span>
+      </div>
+    }
+  </aside>
+  <div class="shell__body">
+    <mat-toolbar class="shell__header">
+      <app-portal-switch />
+      <app-theme-switch />
+    </mat-toolbar>
+    <main class="shell__main">
+      <router-outlet />
+    </main>
+  </div>
+</div>

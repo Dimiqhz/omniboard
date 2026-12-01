@@ -40,9 +40,16 @@ import {
   serializeRefreshCookie,
 } from './auth-cookie.js';
 import { CurrentPrincipal, type Principal } from './current-principal.decorator.js';
-import { RETRY_AFTER_HEADER, mapKnownError } from './domain-error.filter.js';
+import {
+  CONSENT_REQUIRED_MESSAGE,
+  RETRY_AFTER_HEADER,
+  mapKnownError,
+} from './domain-error.filter.js';
+import { renderLegalPage, type LegalPageKind } from './legal-pages.js';
 import {
   AUTH_STYLESHEET,
+  CONSENT_FIELD_ACCEPTED_VALUE,
+  CONSENT_FIELD_NAME,
   authPageContentSecurityPolicy,
   renderAuthPage,
   type AuthPageModel,
@@ -54,6 +61,7 @@ import { parseRedirectTarget } from './redirect-target.js';
 import { ValidationFailedException } from './validation-failed.exception.js';
 import { ApiJsonResult } from './openapi-decorators.js';
 
+const AUTH_PAGE_REFERRER_POLICY = 'same-origin';
 const LOGIN_FORM_INVALID_MESSAGE = 'Введите email и пароль';
 const REGISTER_FORM_INVALID_MESSAGE = 'Проверьте заполнение полей';
 const REGISTER_FIELD_MESSAGES: Readonly<Record<string, string>> = {
@@ -61,9 +69,9 @@ const REGISTER_FIELD_MESSAGES: Readonly<Record<string, string>> = {
   password: `Пароль должен быть длиной от ${String(PASSWORD_MIN_LENGTH)} до ${String(PASSWORD_MAX_LENGTH)} символов`,
   displayName: `Укажите имя, не длиннее ${String(DISPLAY_NAME_MAX_LENGTH)} символов`,
   organizationName: `Укажите название организации, не длиннее ${String(ORGANIZATION_NAME_MAX_LENGTH)} символов`,
+  consentAccepted: CONSENT_REQUIRED_MESSAGE,
 };
 
-/** A text field of a urlencoded form; returns `undefined` if it is absent, repeated or nested. */
 function formText(body: unknown, name: string): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
   const value: unknown = Reflect.get(body, name);
@@ -113,6 +121,22 @@ export class AuthController {
       kind: 'register',
       redirect: this.requireRedirect(redirect),
     });
+  }
+
+  @Get('policy')
+  @Public()
+  @ApiOperation({ summary: 'Политика обработки данных (черновик); redirect — адрес клиента' })
+  @ApiProduces('text/html')
+  showPolicy(@Query('redirect') redirect: unknown, @Res() response: Response): void {
+    this.sendLegalPage(response, 'policy', redirect);
+  }
+
+  @Get('consent')
+  @Public()
+  @ApiOperation({ summary: 'Согласие на обработку данных (черновик); redirect — адрес клиента' })
+  @ApiProduces('text/html')
+  showConsent(@Query('redirect') redirect: unknown, @Res() response: Response): void {
+    this.sendLegalPage(response, 'consent', redirect);
   }
 
   @Post('login')
@@ -166,6 +190,7 @@ export class AuthController {
       password: formText(body, 'password'),
       displayName: formText(body, 'displayName'),
       organizationName: formText(body, 'organizationName'),
+      consentAccepted: formText(body, CONSENT_FIELD_NAME) === CONSENT_FIELD_ACCEPTED_VALUE,
     });
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path[0];
@@ -173,11 +198,19 @@ export class AuthController {
         typeof field === 'string'
           ? (REGISTER_FIELD_MESSAGES[field] ?? REGISTER_FORM_INVALID_MESSAGE)
           : REGISTER_FORM_INVALID_MESSAGE;
-      this.sendPage(response, HttpStatus.UNPROCESSABLE_ENTITY, { ...page, message });
+      const status =
+        field === 'consentAccepted' ? HttpStatus.BAD_REQUEST : HttpStatus.UNPROCESSABLE_ENTITY;
+      this.sendPage(response, status, { ...page, message });
       return;
     }
-    const { email, password, displayName, organizationName } = parsed.data;
-    const command = new RegisterUserCommand(email, password, displayName, organizationName);
+    const { email, password, displayName, organizationName, consentAccepted } = parsed.data;
+    const command = new RegisterUserCommand(
+      email,
+      password,
+      displayName,
+      organizationName,
+      consentAccepted,
+    );
     await this.completeSignIn(response, page, () => this.openSession('register', request, command));
   }
 
@@ -285,6 +318,13 @@ export class AuthController {
     return this.commandBus.execute<LoginCommand | RegisterUserCommand, OpenedSession>(command);
   }
 
+  private sendLegalPage(response: Response, kind: LegalPageKind, redirect: unknown): void {
+    const html = renderLegalPage(kind, this.requireRedirect(redirect));
+    response.status(HttpStatus.OK);
+    this.setPageHeaders(response);
+    response.type('html').send(html);
+  }
+
   private sendPage(
     response: Response,
     status: number,
@@ -295,11 +335,16 @@ export class AuthController {
     if (retryAfterSeconds !== undefined) {
       response.setHeader(RETRY_AFTER_HEADER, String(retryAfterSeconds));
     }
+    this.setPageHeaders(response);
+    response.type('html').send(renderAuthPage(page));
+  }
+
+  private setPageHeaders(response: Response): void {
     response.setHeader(
       'Content-Security-Policy',
       authPageContentSecurityPolicy(this.config.authAllowedOrigins),
     );
-    response.type('html').send(renderAuthPage(page));
+    response.setHeader('Referrer-Policy', AUTH_PAGE_REFERRER_POLICY);
   }
 
   /**

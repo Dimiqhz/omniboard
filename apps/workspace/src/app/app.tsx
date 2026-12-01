@@ -1,12 +1,17 @@
-import { useMemo } from 'react';
-import type { AuthEnvironment } from '../auth/auth-environment';
-import { createBrowserAuthEnvironment } from '../auth/auth-environment';
+import { useMemo, useState } from 'react';
+import { Provider } from 'react-redux';
 import { InvalidApiOriginError } from '../auth/api-origin';
-import { useSession } from '../auth/use-session';
+import { createBrowserAuthEnvironment, type AuthEnvironment } from '../auth/auth-environment';
+import { createBrowserRealtime } from '../realtime/browser-realtime';
+import { RealtimeContext } from '../realtime/realtime-context';
+import { parseAdminOrigin } from '../shell/portal-origin';
+import { ToastProvider } from '../shared/ui/toast-provider';
+import { createAppStore } from '../store/store';
+import { SessionGate } from './session-gate';
 
 interface AppProps {
-  /** Overrides the browser environment in tests; not passed by the application. */
   readonly environment?: AuthEnvironment;
+  readonly adminOrigin?: string | null;
 }
 
 function resolveEnvironment(override: AuthEnvironment | undefined): AuthEnvironment | null {
@@ -19,48 +24,52 @@ function resolveEnvironment(override: AuthEnvironment | undefined): AuthEnvironm
   }
 }
 
-function SessionScreen({ environment }: { readonly environment: AuthEnvironment }) {
-  const { state, retry } = useSession(environment);
-
-  switch (state.status) {
-    case 'loading':
-      return <p role="status">Проверяем вход…</p>;
-    case 'redirecting':
-      return <p role="status">Переходим на страницу входа…</p>;
-    case 'failed':
-      return (
-        <div role="alert">
-          <p>Не удалось проверить вход. Проверьте соединение и повторите попытку.</p>
-          <button type="button" onClick={retry}>
-            Повторить
-          </button>
-        </div>
-      );
-    case 'authenticated':
-      return (
-        <>
-          <p>
-            Вы вошли как <strong>{state.session.user.displayName}</strong>
-            {' · '}
-            <span>{state.session.user.email}</span>
-          </p>
-          <p>Здесь будут доска задач и холст для проектирования архитектуры.</p>
-        </>
-      );
-  }
+function AppWithEnvironment({
+  environment,
+  adminOrigin,
+  hasRealtime,
+}: {
+  readonly environment: AuthEnvironment;
+  readonly adminOrigin: string | null;
+  readonly hasRealtime: boolean;
+}) {
+  const [{ store, realtime }] = useState(() => {
+    const created = createAppStore(environment);
+    return {
+      store: created,
+      realtime: hasRealtime ? createBrowserRealtime(created, environment) : null,
+    };
+  });
+  return (
+    <Provider store={store}>
+      <RealtimeContext.Provider value={realtime}>
+        <ToastProvider>
+          <SessionGate adminOrigin={adminOrigin} />
+        </ToastProvider>
+      </RealtimeContext.Provider>
+    </Provider>
+  );
 }
 
-export function App({ environment }: AppProps = {}) {
+export function App({ environment, adminOrigin }: AppProps = {}) {
   const resolved = useMemo(() => resolveEnvironment(environment), [environment]);
+  const resolvedAdminOrigin = useMemo(
+    () => adminOrigin ?? parseAdminOrigin(import.meta.env.VITE_ADMIN_ORIGIN),
+    [adminOrigin],
+  );
 
+  if (resolved === null) {
+    return (
+      <main role="alert" className="ob-session-gate">
+        <p>Не задан адрес API: укажите VITE_API_ORIGIN при сборке.</p>
+      </main>
+    );
+  }
   return (
-    <main>
-      <h1>OmniBoard — рабочее пространство</h1>
-      {resolved ? (
-        <SessionScreen environment={resolved} />
-      ) : (
-        <p role="alert">Не задан адрес API: укажите VITE_API_ORIGIN при сборке.</p>
-      )}
-    </main>
+    <AppWithEnvironment
+      environment={resolved}
+      adminOrigin={resolvedAdminOrigin}
+      hasRealtime={environment === undefined}
+    />
   );
 }

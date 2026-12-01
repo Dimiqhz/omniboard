@@ -1,0 +1,123 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+$ob-text: var(--ob-font-family-text);
+$ob-mono: var(--ob-font-family-mono);
+
+$color-overrides: (
+  primary: var(--ob-color-accent-fill),
+  on-primary: var(--ob-color-text-on-accent),
+  primary-container: var(--ob-color-bg-selected),
+  on-primary-container: var(--ob-color-text-primary),
+  primary-fixed: var(--ob-color-accent-fill),
+  primary-fixed-dim: var(--ob-color-accent-fill-active),
+  on-primary-fixed: var(--ob-color-text-on-accent),
+  on-primary-fixed-variant: var(--ob-color-text-on-accent),
+  secondary: var(--ob-color-text-muted),
+  on-secondary: var(--ob-color-bg-base),
+  secondary-container: var(--ob-color-bg-selected),
+  on-secondary-container: var(--ob-color-text-primary),
+  secondary-fixed: var(--ob-color-bg-selected),
+  secondary-fixed-dim: var(--ob-color-bg-pressed),
+  on-secondary-fixed: var(--ob-color-text-primary),
+  on-secondary-fixed-variant: var(--ob-color-text-muted),
+  tertiary: var(--ob-color-accent-fill),
+  on-tertiary: var(--ob-color-text-on-accent),
+  tertiary-container: var(--ob-color-bg-selected),
+  on-tertiary-container: var(--ob-color-text-primary),
+  tertiary-fixed: var(--ob-color-accent-fill),
+  tertiary-fixed-dim: var(--ob-color-accent-fill-active),
+  on-tertiary-fixed: var(--ob-color-text-on-accent),
+  on-tertiary-fixed-variant: var(--ob-color-text-on-accent),
+  error: var(--ob-color-status-danger),
+  on-error: var(--ob-color-bg-base),
+  error-container: var(--ob-color-bg-sunken),
+  on-error-container: var(--ob-color-status-danger),
+  background: var(--ob-color-bg-page),
+  on-background: var(--ob-color-text-primary),
+  surface: var(--ob-color-bg-base),
+  surface-dim: var(--ob-color-bg-sunken),
+  surface-bright: var(--ob-color-bg-raised),
+  surface-container-lowest: var(--ob-color-bg-sunken),
+  surface-container-low: var(--ob-color-bg-base),
+  surface-container: var(--ob-color-bg-raised),
+  surface-container-high: var(--ob-color-bg-hover),
+  surface-container-highest: var(--ob-color-bg-pressed),
+  surface-variant: var(--ob-color-bg-sunken),
+  on-surface: var(--ob-color-text-primary),
+  on-surface-variant: var(--ob-color-text-muted),
+  surface-tint: transparent,
+  outline: var(--ob-color-border-strong),
+  outline-variant: var(--ob-color-border-default),
+  inverse-surface: var(--ob-color-text-primary),
+  inverse-on-surface: var(--ob-color-bg-base),
+  inverse-primary: var(--ob-color-accent-fill-active),
+  scrim: var(--ob-color-overlay-scrim),
+  shadow: var(--ob-color-overlay-scrim),
+  neutral10: var(--ob-color-bg-page),
+  neutral-variant20: var(--ob-color-bg-pressed),
+);
+
+$elevation-overrides: (
+  level0: 0,
+  level1: 0,
+  level2: 0,
+  level3: 0,
+  level4: 0,
+  level5: 0,
+);
+
+$shape-overrides: (
+  corner-none: var(--ob-radius-0),
+  corner-extra-small: var(--ob-radius-1),
+  corner-small: var(--ob-radius-2),
+  corner-medium: var(--ob-radius-2),
+  corner-large: var(--ob-radius-2),
+  corner-extra-large: var(--ob-radius-2),
+  corner-full: var(--ob-radius-2),
+  corner-extra-small-top: var(--ob-radius-1) var(--ob-radius-1) 0 0,
+  corner-large-top: var(--ob-radius-2) var(--ob-radius-2) 0 0,
+  corner-extra-large-top: var(--ob-radius-2) var(--ob-radius-2) 0 0,
+  corner-large-start: var(--ob-radius-2) 0 0 var(--ob-radius-2),
+  corner-large-end: 0 var(--ob-radius-2) var(--ob-radius-2) 0,
+);
+
+$typescale-roles:
+  display-large, display-medium, display-small, headline-large, headline-medium, headline-small,
+  title-large, title-medium, title-small, body-large, body-medium, body-small, label-large,
+  label-medium, label-small;
+$tracking-overrides: ();
+@each $role in $typescale-roles {
+  $tracking-overrides: map.set($tracking-overrides, '#{$role}-tracking', normal);
+}
+
+html {
+  @include mat.theme(
+    (
+      color: mat.$azure-palette,
+      typography: (
+        plain-family: $ob-text,
+        brand-family: $ob-mono,
+        bold-weight: 600,
+        medium-weight: 500,
+        regular-weight: 400,
+      ),
+      density: -2,
+    ),
+    map.merge(
+      map.merge(map.merge($color-overrides, $elevation-overrides), $shape-overrides),
+      $tracking-overrides
+    )
+  );
+
+  --mat-button-filled-container-height: var(--ob-size-control-md);
+  --mat-button-outlined-container-height: var(--ob-size-control-md);
+  --mat-button-text-container-height: var(--ob-size-control-md);
+  --mat-button-tonal-container-height: var(--ob-size-control-md);
+  --mat-button-protected-container-height: var(--ob-size-control-md);
+  --mat-form-field-container-height: var(--ob-size-field);
+
+  --mat-button-text-label-text-color: var(--ob-color-text-primary);
+  --mat-button-outlined-label-text-color: var(--ob-color-text-primary);
+  --mat-button-outlined-outline-color: var(--ob-color-border-strong);
+}

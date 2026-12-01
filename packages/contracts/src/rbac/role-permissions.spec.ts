@@ -5,10 +5,38 @@ import { PERMISSIONS, permissionSchema, type Permission } from './permission.js'
 import { ROLE_PERMISSIONS, hasPermission } from './role-permissions.js';
 
 const expectedMatrix: Record<MembershipRole, Record<Permission, boolean>> = {
-  owner: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  admin: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  member: { 'board:read': true, 'board:manage': false, 'card:write': true },
-  viewer: { 'board:read': true, 'board:manage': false, 'card:write': false },
+  owner: {
+    'board:read': true,
+    'board:manage': true,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': true,
+  },
+  admin: {
+    'board:read': true,
+    'board:manage': true,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': true,
+  },
+  member: {
+    'board:read': true,
+    'board:manage': false,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': false,
+  },
+  viewer: {
+    'board:read': true,
+    'board:manage': false,
+    'card:write': false,
+    'chat:read': true,
+    'chat:write': false,
+    'channel:manage': false,
+  },
 };
 
 describe('hasPermission', () => {

@@ -9,7 +9,12 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiTestApp, type ApiTestApp } from './support/create-api-test-app.js';
 import { createBoard, createCard, createColumn } from './support/kanban-requests.js';
-import { seedWorkspace, type TestMember } from './support/workspace-fixtures.js';
+import { errorCodeOf } from './support/error-code.js';
+import {
+  seedWorkspace,
+  type TestMember,
+  type TestWorkspace,
+} from './support/workspace-fixtures.js';
 
 const EXTRA_EVENTS = 150;
 
@@ -323,6 +328,307 @@ describe('Cards REST (e2e)', () => {
     const { board } = await newBoardWithColumns([]);
 
     const response = await owner.http.get(`/boards/${board.id}/cards/${randomUUID()}/events`);
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('Cards: assignee, labels and key (e2e)', () => {
+  let api: ApiTestApp;
+  let workspace: TestWorkspace;
+  let foreign: TestWorkspace;
+  let owner: TestMember;
+  let teammate: TestMember;
+  let boardId: string;
+  let columnId: string;
+
+  beforeAll(async () => {
+    api = await createApiTestApp();
+    workspace = await seedWorkspace(api);
+    foreign = await seedWorkspace(api);
+    owner = workspace.owner;
+    teammate = await workspace.addMember('member');
+    const board = await createBoard(owner.http, workspace.projectId);
+    boardId = board.id;
+    columnId = (await createColumn(owner.http, boardId)).id;
+  });
+
+  afterAll(async () => {
+    await api.app.close();
+  });
+
+  async function readCard(cardId: string) {
+    const response = await owner.http.get(`/boards/${boardId}/cards/${cardId}`);
+    expect(response.status).toBe(200);
+    return cardSchema.parse(response.body);
+  }
+
+  async function countCardsOnBoard(): Promise<number> {
+    const response = await owner.http.get(`/boards/${boardId}`);
+    return boardViewSchema.parse(response.body).cards.length;
+  }
+
+  it('creates a card with an assignee and labels and shows them on read and on the board', async () => {
+    const created = await createCard(owner.http, boardId, columnId, {
+      assigneeId: teammate.userId,
+      labels: [' backend ', 'срочно'],
+    });
+
+    expect(created).toMatchObject({ assigneeId: teammate.userId, labels: ['backend', 'срочно'] });
+    expect(await readCard(created.id)).toEqual(created);
+    const board = boardViewSchema.parse((await owner.http.get(`/boards/${boardId}`)).body);
+    expect(board.cards.find((card) => card.id === created.id)).toEqual(created);
+  });
+
+  it('creates a card without an assignee and labels as unassigned and unlabelled', async () => {
+    const created = await createCard(owner.http, boardId, columnId);
+
+    expect(created).toMatchObject({ assigneeId: null, labels: [] });
+  });
+
+  it('issues consecutive numbers and keys of the project, across the boards of the project', async () => {
+    const otherBoard = await createBoard(owner.http, workspace.projectId, 'Вторая');
+    const otherColumn = await createColumn(owner.http, otherBoard.id);
+
+    const first = await createCard(owner.http, boardId, columnId);
+    const second = await createCard(owner.http, otherBoard.id, otherColumn.id);
+
+    expect(second.number).toBe(first.number + 1);
+    expect([first.key, second.key]).toEqual([
+      `E2E-${String(first.number)}`,
+      `E2E-${String(second.number)}`,
+    ]);
+  });
+
+  it('keeps the key through update and move', async () => {
+    const created = await createCard(owner.http, boardId, columnId);
+    const target = await createColumn(owner.http, boardId);
+
+    const updated = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ title: 'Новое имя', expectedVersion: 1 });
+    const moved = await owner.http
+      .post(`/boards/${boardId}/cards/${created.id}/move`)
+      .send({ toColumnId: target.id, expectedVersion: 2 });
+
+    expect(cardSchema.parse(updated.body)).toMatchObject({
+      key: created.key,
+      number: created.number,
+    });
+    expect(cardSchema.parse(moved.body)).toMatchObject({
+      key: created.key,
+      number: created.number,
+    });
+  });
+
+  it('gives parallel creations different numbers without gaps', async () => {
+    const workspaceForRace = await seedWorkspace(api);
+    const raceBoard = await createBoard(workspaceForRace.owner.http, workspaceForRace.projectId);
+    const raceColumn = await createColumn(workspaceForRace.owner.http, raceBoard.id);
+
+    const cards = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        createCard(workspaceForRace.owner.http, raceBoard.id, raceColumn.id, {
+          title: `Параллельная ${String(index)}`,
+        }),
+      ),
+    );
+
+    expect(cards.map((card) => card.number).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 12 }, (_, index) => index + 1),
+    );
+  });
+
+  it('does not reuse the number of an archived card', async () => {
+    const dropped = await createCard(owner.http, boardId, columnId);
+    await owner.http.delete(`/boards/${boardId}/cards/${dropped.id}`).expect(204);
+
+    const next = await createCard(owner.http, boardId, columnId);
+
+    expect(next.number).toBeGreaterThan(dropped.number);
+  });
+
+  it('assigns, reassigns and clears the assignee with PATCH', async () => {
+    const created = await createCard(owner.http, boardId, columnId);
+
+    const assigned = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ assigneeId: teammate.userId, expectedVersion: 1 });
+    const cleared = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ assigneeId: null, expectedVersion: 2 });
+
+    expect(cardSchema.parse(assigned.body)).toMatchObject({
+      assigneeId: teammate.userId,
+      version: 2,
+    });
+    expect(cardSchema.parse(cleared.body)).toMatchObject({ assigneeId: null, version: 3 });
+  });
+
+  it('replaces and clears the labels with PATCH and leaves the assignee alone', async () => {
+    const created = await createCard(owner.http, boardId, columnId, {
+      assigneeId: teammate.userId,
+      labels: ['a'],
+    });
+
+    const replaced = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ labels: ['b', 'c'], expectedVersion: 1 });
+    const cleared = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ labels: [], expectedVersion: 2 });
+
+    expect(cardSchema.parse(replaced.body)).toMatchObject({
+      labels: ['b', 'c'],
+      assigneeId: teammate.userId,
+    });
+    expect(cardSchema.parse(cleared.body)).toMatchObject({
+      labels: [],
+      assigneeId: teammate.userId,
+    });
+  });
+
+  it('records only the names of the changed fields in the card history', async () => {
+    const created = await createCard(owner.http, boardId, columnId);
+    await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ assigneeId: teammate.userId, labels: ['секретная-метка'], expectedVersion: 1 })
+      .expect(200);
+
+    const history = await owner.http.get(`/boards/${boardId}/cards/${created.id}/events`);
+
+    expect(history.status).toBe(200);
+    expect(history.text).toContain('assigneeId');
+    expect(history.text).not.toContain('секретная-метка');
+    expect(history.text).not.toContain(teammate.userId);
+  });
+
+  describe('an assignee of another organization (C10)', () => {
+    it('is refused on PATCH with 404 and the card stays as it was', async () => {
+      const created = await createCard(owner.http, boardId, columnId, { labels: ['keep'] });
+
+      const response = await owner.http
+        .patch(`/boards/${boardId}/cards/${created.id}`)
+        .send({ assigneeId: foreign.owner.userId, labels: ['changed'], expectedVersion: 1 });
+
+      expect(response.status).toBe(404);
+      expect(errorCodeOf(response.body)).toBe('NOT_FOUND');
+      expect(await readCard(created.id)).toEqual(created);
+    });
+
+    it('is refused on create with 404 and no card appears', async () => {
+      const before = await countCardsOnBoard();
+
+      const response = await owner.http.post(`/boards/${boardId}/cards`).send({
+        columnId,
+        title: 'Чужой исполнитель',
+        description: '',
+        assigneeId: foreign.owner.userId,
+      });
+
+      expect(response.status).toBe(404);
+      expect(await countCardsOnBoard()).toBe(before);
+    });
+
+    it('looks the same as an assignee that does not exist at all', async () => {
+      const created = await createCard(owner.http, boardId, columnId);
+
+      const missing = await owner.http
+        .patch(`/boards/${boardId}/cards/${created.id}`)
+        .send({ assigneeId: randomUUID(), expectedVersion: 1 });
+      const foreignUser = await owner.http
+        .patch(`/boards/${boardId}/cards/${created.id}`)
+        .send({ assigneeId: foreign.owner.userId, expectedVersion: 1 });
+
+      expect(missing.status).toBe(404);
+      expect(missing.body).toEqual(foreignUser.body);
+    });
+  });
+
+  describe('labels out of bounds (C10)', () => {
+    const tooMany = Array.from({ length: 11 }, (_, index) => `l${String(index)}`);
+
+    it.each([
+      ['eleven labels', tooMany],
+      ['a label of 33 characters', ['x'.repeat(33)]],
+      ['a label with U+0000', ['a\u0000b']],
+      ['a blank label', ['   ']],
+      ['repeated labels', ['bug', 'bug']],
+      ['a label that is not a string', [42]],
+    ])(
+      'rejects %s on create with 400, stores nothing and does not fail with 500',
+      async (_name, labels) => {
+        const before = await countCardsOnBoard();
+
+        const response = await owner.http
+          .post(`/boards/${boardId}/cards`)
+          .send({ columnId, title: 'Метки', description: '', labels });
+
+        expect(response.status).toBe(400);
+        expect(errorCodeOf(response.body)).toBe('VALIDATION_FAILED');
+        expect(await countCardsOnBoard()).toBe(before);
+      },
+    );
+
+    it.each([
+      ['eleven labels', tooMany],
+      ['a label of 33 characters', ['x'.repeat(33)]],
+      ['a label with U+0000', ['a\u0000b']],
+      ['repeated labels', ['bug', 'bug']],
+    ])('rejects %s on PATCH with 400 and leaves the card as it was', async (_name, labels) => {
+      const created = await createCard(owner.http, boardId, columnId, { labels: ['keep'] });
+
+      const response = await owner.http
+        .patch(`/boards/${boardId}/cards/${created.id}`)
+        .send({ labels, expectedVersion: 1 });
+
+      expect(response.status).toBe(400);
+      expect(await readCard(created.id)).toEqual(created);
+    });
+
+    it('accepts ten labels of 32 characters', async () => {
+      const labels = Array.from({ length: 10 }, (_, index) => String(index).padEnd(32, 'я'));
+
+      const created = await createCard(owner.http, boardId, columnId, { labels });
+
+      expect(created.labels).toEqual(labels);
+    });
+
+    it('rejects an assignee that is not a uuid with 400', async () => {
+      const response = await owner.http
+        .post(`/boards/${boardId}/cards`)
+        .send({ columnId, title: 'К', description: '', assigneeId: 'me' });
+
+      expect(response.status).toBe(400);
+    });
+  });
+
+  it('lets a viewer read the assignee and labels but not change them', async () => {
+    const viewer = await workspace.addMember('viewer');
+    const created = await createCard(owner.http, boardId, columnId, {
+      assigneeId: teammate.userId,
+      labels: ['bug'],
+    });
+
+    const read = await viewer.http.get(`/boards/${boardId}/cards/${created.id}`);
+    const write = await viewer.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ assigneeId: null, expectedVersion: 1 });
+
+    expect(cardSchema.parse(read.body)).toMatchObject({ assigneeId: teammate.userId });
+    expect(write.status).toBe(403);
+  });
+
+  it('answers 404 for the assignee of a user removed from the organization', async () => {
+    const leaver = await workspace.addMember('member');
+    await api.prisma.membership.deleteMany({
+      where: { organizationId: workspace.organizationId, userId: leaver.userId },
+    });
+    const created = await createCard(owner.http, boardId, columnId);
+
+    const response = await owner.http
+      .patch(`/boards/${boardId}/cards/${created.id}`)
+      .send({ assigneeId: leaver.userId, expectedVersion: 1 });
 
     expect(response.status).toBe(404);
   });

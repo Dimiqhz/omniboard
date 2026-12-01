@@ -23,6 +23,11 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+function refreshCallCount(fetchFn: typeof fetch): number {
+  return vi.mocked(fetchFn).mock.calls.filter(([url]) => url === `${API_ORIGIN}/auth/refresh`)
+    .length;
+}
+
 function createEnvironment(fetchFn: typeof fetch) {
   const redirect = vi.fn<(url: string) => void>();
   const environment: AuthEnvironment = {
@@ -108,7 +113,7 @@ describe('App', () => {
       respond(jsonResponse(200, session));
 
       expect(await screen.findByText('Анна Соколова')).toBeInTheDocument();
-      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(refreshCallCount(fetchFn)).toBe(1);
     });
 
     it('под StrictMode при 401 уходит на вход один раз', async () => {
@@ -123,7 +128,7 @@ describe('App', () => {
       respond(jsonResponse(401, {}));
 
       expect(await screen.findByText('Переходим на страницу входа…')).toBeInTheDocument();
-      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(refreshCallCount(fetchFn)).toBe(1);
       expect(redirect).toHaveBeenCalledTimes(1);
     });
 
@@ -153,7 +158,7 @@ describe('App', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Повторить' }));
 
       expect(await screen.findByText('Анна Соколова')).toBeInTheDocument();
-      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(refreshCallCount(fetchFn)).toBe(2);
     });
   });
 
@@ -172,7 +177,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
 
     expect(await screen.findByText('Анна Соколова')).toBeInTheDocument();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(refreshCallCount(fetchFn)).toBe(2);
   });
 
   it('при сетевой ошибке показывает ошибку и не уходит на вход', async () => {

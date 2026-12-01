@@ -29,8 +29,16 @@ export {
 } from './column/update-column-request.js';
 export {
   CARD_DESCRIPTION_MAX_LENGTH,
+  CARD_KEY_MAX_LENGTH,
+  CARD_LABEL_MAX_LENGTH,
+  CARD_LABELS_MAX_COUNT,
   CARD_TITLE_MAX_LENGTH,
+  cardAssigneeIdSchema,
   cardDescriptionSchema,
+  cardKeySchema,
+  cardLabelSchema,
+  cardLabelsSchema,
+  cardNumberSchema,
   cardSchema,
   cardTitleSchema,
   cardVersionSchema,
@@ -39,6 +47,25 @@ export {
 export { createCardRequestSchema, type CreateCardRequest } from './card/create-card-request.js';
 export { updateCardRequestSchema, type UpdateCardRequest } from './card/update-card-request.js';
 export { moveCardRequestSchema, type MoveCardRequest } from './card/move-card-request.js';
+export {
+  PROJECT_MEMBERS_MAX,
+  projectMemberSchema,
+  projectMembersResponseSchema,
+  type ProjectMember,
+  type ProjectMembersResponse,
+} from './project/project-member.js';
+export {
+  PROJECT_BOARDS_MAX,
+  PROJECT_KEY_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECTS_MAX,
+  projectBoardSchema,
+  projectListResponseSchema,
+  projectSummarySchema,
+  type ProjectBoard,
+  type ProjectListResponse,
+  type ProjectSummary,
+} from './project/project-summary.js';
 export {
   CARD_EVENT_TYPES,
   cardEventSchema,
@@ -115,3 +142,52 @@ export {
   type IntentAck,
   type RealtimeErrorCode,
 } from './realtime/intent-ack.js';
+export { chatSeqSchema, chatCounterSchema } from './chat/chat-seq.js';
+export {
+  CHAT_MESSAGE_BODY_MAX_LENGTH,
+  CHAT_MESSAGE_CARD_IDS_MAX,
+  CHAT_MESSAGE_MENTIONS_MAX,
+  chatCardIdsSchema,
+  chatMentionsSchema,
+  chatMessageBodySchema,
+  chatMessageSchema,
+  type ChatMessage,
+} from './chat/chat-message.js';
+export {
+  sendChatMessageRequestSchema,
+  type SendChatMessageRequest,
+} from './chat/send-chat-message-request.js';
+export {
+  CHANNEL_KINDS,
+  CHANNEL_NAME_MAX_LENGTH,
+  DIRECT_CHANNELS_MAX,
+  PROJECT_CHANNELS_MAX,
+  channelKindSchema,
+  channelListResponseSchema,
+  channelNameSchema,
+  channelSummarySchema,
+  type ChannelKind,
+  type ChannelListResponse,
+  type ChannelSummary,
+} from './chat/channel.js';
+export {
+  createChannelRequestSchema,
+  type CreateChannelRequest,
+} from './chat/create-channel-request.js';
+export {
+  openDirectChannelRequestSchema,
+  type OpenDirectChannelRequest,
+} from './chat/open-direct-channel-request.js';
+export {
+  CHAT_HISTORY_DEFAULT_LIMIT,
+  CHAT_HISTORY_MAX_LIMIT,
+  chatHistoryQuerySchema,
+  type ChatHistoryQuery,
+} from './chat/chat-history-query.js';
+export { chatMessagesPageSchema, type ChatMessagesPage } from './chat/chat-messages-page.js';
+export {
+  markChannelReadRequestSchema,
+  markChannelReadResponseSchema,
+  type MarkChannelReadRequest,
+  type MarkChannelReadResponse,
+} from './chat/mark-channel-read.js';

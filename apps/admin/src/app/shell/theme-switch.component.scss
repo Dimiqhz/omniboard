@@ -1,0 +1,8 @@
+.theme-switch {
+  display: inline-flex;
+  gap: var(--ob-space-2);
+}
+
+button[aria-pressed='true'] {
+  background: var(--ob-color-bg-selected);
+}

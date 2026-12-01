@@ -1,3 +1,4 @@
+import { InMemoryAssigneeMembership } from './in-memory-assignee-membership.fake.js';
 import { FixedClock } from './fixed-clock.fake.js';
 import { InMemoryBoardReadModel } from './in-memory-board-read-model.fake.js';
 import { InMemoryKanbanStore } from './in-memory-kanban-store.fake.js';
@@ -15,6 +16,7 @@ export interface KanbanTestKit {
   readonly ids: SequentialIdGenerator;
   readonly clock: FixedClock;
   readonly eventBus: RecordingEventBus;
+  readonly assignees: InMemoryAssigneeMembership;
 }
 
 export function createKanbanTestKit(): KanbanTestKit {
@@ -27,5 +29,6 @@ export function createKanbanTestKit(): KanbanTestKit {
     ids: new SequentialIdGenerator(),
     clock: new FixedClock(),
     eventBus: new RecordingEventBus(),
+    assignees: new InMemoryAssigneeMembership(),
   };
 }

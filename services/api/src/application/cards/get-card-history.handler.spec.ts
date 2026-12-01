@@ -20,7 +20,6 @@ const DONE_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const OTHER_COLUMN_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const FOREIGN_CARD_ID = 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2';
 
-/** A card that was created, renamed and moved, one minute apart. */
 async function setup() {
   const kit = createKanbanTestKit();
   seedBoard(kit, BOARD_ID);
@@ -34,8 +33,20 @@ async function setup() {
     columnId: OTHER_COLUMN_ID,
     rank: 'G',
   });
-  const create = new CreateCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
-  const update = new UpdateCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
+  const create = new CreateCardHandler(
+    kit.unitOfWork,
+    kit.ids,
+    kit.clock,
+    kit.eventBus,
+    kit.assignees,
+  );
+  const update = new UpdateCardHandler(
+    kit.unitOfWork,
+    kit.ids,
+    kit.clock,
+    kit.eventBus,
+    kit.assignees,
+  );
   const move = new MoveCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
 
   const card = await create.execute(

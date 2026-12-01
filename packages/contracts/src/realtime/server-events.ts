@@ -2,14 +2,13 @@ import { z } from 'zod';
 
 import { displayNameSchema } from '../auth/current-user.js';
 import { cardSchema } from '../card/card.js';
+import { chatMessageSchema } from '../chat/chat-message.js';
+import { chatSeqSchema } from '../chat/chat-seq.js';
 import { realtimeSchemaVersionSchema } from './realtime-schema-version.js';
 import { roomSchema } from './room.js';
 
 export const CURSOR_TTL_MS = 5000;
 
-/**
- * Why the server closes a connection on its own: the token expired, or access to a room was lost.
- */
 const SESSION_CLOSED_CODES = ['unauthorized', 'forbidden'] as const;
 
 const v = realtimeSchemaVersionSchema;
@@ -50,6 +49,19 @@ export const serverEventSchemas = {
     x: z.number(),
     y: z.number(),
     cursorTtlMs: z.number().int().min(1),
+  }),
+  'chat.message': z.strictObject({ v, channelId: z.uuid(), message: chatMessageSchema }),
+  'chat.activity': z.strictObject({
+    v,
+    channelId: z.uuid(),
+    seq: chatSeqSchema,
+    isMention: z.boolean(),
+  }),
+  'chat.typing': z.strictObject({
+    v,
+    channelId: z.uuid(),
+    userId: z.uuid(),
+    displayName: displayNameSchema,
   }),
 } as const;
 

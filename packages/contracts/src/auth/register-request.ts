@@ -15,6 +15,7 @@ export const registerRequestSchema = z.strictObject({
   password: newPasswordSchema,
   displayName: displayNameSchema,
   organizationName: organizationNameSchema,
+  consentAccepted: z.literal(true),
 });
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;

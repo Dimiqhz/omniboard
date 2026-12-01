@@ -34,6 +34,7 @@ export class RegisterUserHandler implements ICommandHandler<RegisterUserCommand,
       email: command.email,
       displayName: command.displayName,
       organizationName: command.organizationName,
+      hasConsent: command.hasConsent,
       passwordHash,
       now: this.clock.now(),
     });

@@ -24,3 +24,9 @@ export const SUBSCRIPTION_RECHECK_INTERVAL_MS = Symbol('SUBSCRIPTION_RECHECK_INT
  * milliseconds.
  */
 export const CURSOR_MEMBERSHIP_FRESH_MS = 1000;
+
+/**
+ * Minimum interval in milliseconds between relayed `chat.typing` events of a person in one channel;
+ * others are acknowledged and dropped.
+ */
+export const CHAT_TYPING_THROTTLE_MS = 2000;

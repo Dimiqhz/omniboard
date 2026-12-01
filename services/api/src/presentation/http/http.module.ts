@@ -8,9 +8,11 @@ import { AccessTokenGuard } from './access-token.guard.js';
 import { AuthController } from './auth.controller.js';
 import { BoardsController } from './boards.controller.js';
 import { CardsController } from './cards.controller.js';
+import { ChatController } from './chat.controller.js';
 import { ColumnsController } from './columns.controller.js';
 import { HealthController } from './health.controller.js';
 import { PermissionGuard } from './permission.guard.js';
+import { ProjectsController } from './projects.controller.js';
 import { RateLimitGuard } from './rate-limit.guard.js';
 
 @Module({
@@ -21,6 +23,8 @@ import { RateLimitGuard } from './rate-limit.guard.js';
     BoardsController,
     ColumnsController,
     CardsController,
+    ProjectsController,
+    ChatController,
   ],
   providers: [
     RateLimitGuard,

@@ -3,6 +3,7 @@ import { NotFoundError } from '../errors/not-found.error.js';
 import { VersionConflictError } from '../errors/version-conflict.error.js';
 import { Column } from '../column/column.js';
 import { normalizeName } from '../name/normalize-name.js';
+import { normalizeLabels } from './card-labels.js';
 import { CardCreated } from './card-created.event.js';
 import { CardDeleted } from './card-deleted.event.js';
 import { CardMoved } from './card-moved.event.js';
@@ -15,6 +16,8 @@ export const CARD_TITLE_MAX_LENGTH = 200;
 export const MAX_CARDS_PER_BOARD = 5000;
 const CARD_TITLE_SUBJECT = 'Card title';
 const INITIAL_VERSION = 1;
+/** Marks a card that is not stored yet; the repository assigns the number on insert. */
+export const UNNUMBERED = 0;
 
 export interface CardProps {
   readonly id: string;
@@ -23,6 +26,14 @@ export interface CardProps {
   readonly title: string;
   readonly description: string;
   readonly rank: string;
+  /** Sequence number within the project; `UNNUMBERED` until the card is stored. */
+  readonly number?: number;
+  /** Key of the project that owns the board; absent until the card is stored or loaded. */
+  readonly projectKey?: string;
+  /** Absent means no assignee. */
+  readonly assigneeId?: string | null;
+  /** Absent means no labels. */
+  readonly labels?: readonly string[];
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -32,6 +43,8 @@ export interface NewCard {
   readonly id: string;
   readonly title: string;
   readonly description: string;
+  readonly assigneeId: string | null;
+  readonly labels: readonly string[];
   readonly rank: string;
   readonly now: Date;
 }
@@ -46,6 +59,12 @@ export interface CardPlacement {
 export interface CardChanges {
   readonly title?: string;
   readonly description?: string;
+  /**
+   * `null` clears the assignee; the caller must have checked that a user belongs to the
+   * organization.
+   */
+  readonly assigneeId?: string | null;
+  readonly labels?: readonly string[];
 }
 
 /** Immutable: every change returns the next state (version + 1) and the events it produced. */
@@ -56,6 +75,10 @@ export class Card {
   readonly title: string;
   readonly description: string;
   readonly rank: string;
+  readonly number: number;
+  readonly projectKey: string;
+  readonly assigneeId: string | null;
+  readonly labels: readonly string[];
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -68,9 +91,23 @@ export class Card {
     this.title = props.title;
     this.description = props.description;
     this.rank = props.rank;
+    this.number = props.number ?? UNNUMBERED;
+    this.projectKey = props.projectKey ?? '';
+    this.assigneeId = props.assigneeId ?? null;
+    this.labels = props.labels ?? [];
     this.version = props.version;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
+  }
+
+  /** Returns the same card with the number issued by its project and that project's key. */
+  withKey(number: number, projectKey: string): Card {
+    return new Card({ ...this.props(), number, projectKey });
+  }
+
+  /** The human-readable id, e.g. `OMNI-142`. */
+  get key(): string {
+    return `${this.projectKey}-${String(this.number)}`;
   }
 
   static create(
@@ -89,6 +126,8 @@ export class Card {
       title: normalizeName(input.title, CARD_TITLE_MAX_LENGTH, CARD_TITLE_SUBJECT),
       description: input.description,
       rank: input.rank,
+      assigneeId: input.assigneeId,
+      labels: normalizeLabels(input.labels),
       version: INITIAL_VERSION,
       createdAt: input.now,
       updatedAt: input.now,
@@ -113,6 +152,8 @@ export class Card {
           ? this.title
           : normalizeName(changes.title, CARD_TITLE_MAX_LENGTH, CARD_TITLE_SUBJECT),
       description: changes.description ?? this.description,
+      assigneeId: changes.assigneeId === undefined ? this.assigneeId : changes.assigneeId,
+      labels: changes.labels === undefined ? this.labels : normalizeLabels(changes.labels),
       version: this.version + 1,
       updatedAt: now,
     });
@@ -170,6 +211,10 @@ export class Card {
       title: this.title,
       description: this.description,
       rank: this.rank,
+      number: this.number,
+      projectKey: this.projectKey,
+      assigneeId: this.assigneeId,
+      labels: this.labels,
       version: this.version,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,

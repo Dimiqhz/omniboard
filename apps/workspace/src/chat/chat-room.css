@@ -1,0 +1,18 @@
+.ob-chat-room {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ob-chat-room__header {
+  padding: var(--ob-space-16) var(--ob-space-24) var(--ob-space-12);
+  border-bottom: 1px solid var(--ob-color-border-default);
+}
+
+.ob-chat-room__title {
+  overflow: hidden;
+  font: var(--ob-font-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

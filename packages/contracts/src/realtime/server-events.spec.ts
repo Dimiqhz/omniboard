@@ -17,6 +17,10 @@ const card = {
   columnId,
   title: 'Починить деплой',
   description: '',
+  number: 1,
+  key: 'OMNI-1',
+  assigneeId: null,
+  labels: [],
   rank: 'm',
   version: 4,
   createdAt: '2026-11-26T10:00:00.000Z',
@@ -38,6 +42,23 @@ const validEvents = {
   'presence.left': { v, room, connectionId: 'AbC123' },
   'session.closed': { v, code: 'forbidden' },
   'cursor.moved': { v, room, connectionId: 'AbC123', x: 1, y: 2, cursorTtlMs: CURSOR_TTL_MS },
+  'chat.message': {
+    v,
+    channelId: boardId,
+    message: {
+      id: columnId,
+      channelId: boardId,
+      seq: 12,
+      authorId: userId,
+      clientMessageId: cardId,
+      body: 'Смотрите OMNI-1',
+      mentions: [],
+      cardIds: [cardId],
+      createdAt: '2026-11-27T09:30:00.000Z',
+    },
+  },
+  'chat.activity': { v, channelId: boardId, seq: 12, isMention: true },
+  'chat.typing': { v, channelId: boardId, userId, displayName: 'Анна Соколова' },
 } as const;
 
 function omitKey(source: object, key: string): Record<string, unknown> {

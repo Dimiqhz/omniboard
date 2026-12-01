@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { moveCardRequestSchema } from '../card/move-card-request.js';
+import { sendChatMessageRequestSchema } from '../chat/send-chat-message-request.js';
 import { realtimeSchemaVersionSchema } from './realtime-schema-version.js';
 import { roomSchema } from './room.js';
 
@@ -25,6 +26,11 @@ export const clientIntentSchemas = {
     x: cursorCoordinateSchema,
     y: cursorCoordinateSchema,
   }),
+  'chat.send': sendChatMessageRequestSchema.extend({
+    v: realtimeSchemaVersionSchema,
+    channelId: z.uuid(),
+  }),
+  'chat.typing': z.strictObject({ v: realtimeSchemaVersionSchema, channelId: z.uuid() }),
 } as const;
 
 export type ClientIntentName = keyof typeof clientIntentSchemas;

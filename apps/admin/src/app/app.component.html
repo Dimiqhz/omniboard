@@ -1,28 +1,22 @@
 @let state = session.state();
-<mat-toolbar>
-  <h1 class="app-title">OmniBoard — администрирование</h1>
-  <span class="toolbar-spacer"></span>
-  @if (state.status === 'authenticated') {
-    <span class="user-name">{{ state.session.user.displayName }}</span>
-    <span class="user-email">{{ state.session.user.email }}</span>
-  }
-</mat-toolbar>
-<main>
-  @switch (state.status) {
-    @case ('loading') {
-      <p role="status">Проверяем вход…</p>
+@if (state.status === 'authenticated') {
+  <app-shell />
+} @else {
+  <main class="gate">
+    <h1 class="ob-sr-only">OmniBoard — администрирование</h1>
+    @switch (state.status) {
+      @case ('loading') {
+        <p role="status">Проверяем вход…</p>
+      }
+      @case ('redirecting') {
+        <p role="status">Переходим на страницу входа…</p>
+      }
+      @case ('failed') {
+        <div role="alert" class="gate__error">
+          <p>Не удалось проверить вход. Проверьте соединение и повторите попытку.</p>
+          <button mat-flat-button type="button" (click)="session.load()">Повторить</button>
+        </div>
+      }
     }
-    @case ('redirecting') {
-      <p role="status">Переходим на страницу входа…</p>
-    }
-    @case ('failed') {
-      <div role="alert">
-        <p>Не удалось проверить вход. Проверьте соединение и повторите попытку.</p>
-        <button mat-flat-button type="button" (click)="session.load()">Повторить</button>
-      </div>
-    }
-    @case ('authenticated') {
-      <p>Пользователи, роли, биллинг и аналитика появятся в следующих разделах.</p>
-    }
-  }
-</main>
+  </main>
+}

@@ -1,0 +1,60 @@
+.ob-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-8);
+  padding: var(--ob-space-8) var(--ob-space-24) var(--ob-space-16);
+  border-top: 1px solid var(--ob-color-border-default);
+}
+
+.ob-composer__field {
+  position: relative;
+}
+
+.ob-composer__input {
+  display: block;
+  width: 100%;
+  min-height: var(--ob-size-control-lg);
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border: 1px solid var(--ob-color-border-strong);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-base);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-body);
+  resize: vertical;
+}
+
+.ob-composer__input:hover,
+.ob-composer__input:focus {
+  border-color: var(--ob-color-text-primary);
+}
+
+.ob-composer__suggestions {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  min-width: var(--ob-size-menu);
+  margin: 0 0 var(--ob-space-4);
+  padding: var(--ob-space-4);
+  border: 1px solid var(--ob-color-border-default);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-raised);
+  list-style: none;
+}
+
+.ob-composer__suggestion {
+  padding: var(--ob-space-4) var(--ob-space-8);
+  border-radius: var(--ob-radius-1);
+  cursor: pointer;
+}
+
+.ob-composer__suggestion[aria-selected='true'],
+.ob-composer__suggestion:hover {
+  background: var(--ob-color-bg-selected);
+}
+
+.ob-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ob-space-8);
+}

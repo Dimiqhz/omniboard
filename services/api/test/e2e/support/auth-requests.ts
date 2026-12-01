@@ -21,6 +21,8 @@ export interface RegisterFields {
   readonly password: string;
   readonly displayName: string;
   readonly organizationName: string;
+  /** The form checkbox: `on` when ticked, absent otherwise. */
+  readonly consent: string | undefined;
 }
 
 export function registerFields(overrides: Partial<RegisterFields> = {}): RegisterFields {
@@ -29,6 +31,7 @@ export function registerFields(overrides: Partial<RegisterFields> = {}): Registe
     password: TEST_PASSWORD,
     displayName: 'Анна Соколова',
     organizationName: 'Северный контур',
+    consent: 'on',
     ...overrides,
   };
 }
@@ -43,7 +46,7 @@ export interface FormOptions {
 function formRequest(
   server: Server,
   path: string,
-  fields: Record<string, string>,
+  fields: Record<string, string | undefined>,
   options: FormOptions,
 ) {
   const call = request(server).post(path).type('form');

@@ -7,6 +7,8 @@ import {
   DEFAULT_SUBSCRIPTION_RECHECK_INTERVAL_MS,
   SUBSCRIPTION_RECHECK_INTERVAL_MS,
 } from './realtime-limits.js';
+import { ChatEventBroadcaster } from './chat-event-broadcaster.js';
+import { ChatIntents } from './chat-intents.js';
 import { RealtimeEventBroadcaster } from './realtime-event-broadcaster.js';
 import { RealtimeGateway } from './realtime.gateway.js';
 
@@ -17,6 +19,8 @@ const systemClock: Clock = { now: () => new Date() };
   providers: [
     RealtimeGateway,
     RealtimeEventBroadcaster,
+    ChatEventBroadcaster,
+    ChatIntents,
     AuthorizeAction,
     { provide: CLOCK, useValue: systemClock },
     {

@@ -5,14 +5,17 @@ import type {
 import type { Card } from '../../domain/card/card.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
 import type { Prisma } from './generated/client.js';
-import { toCard } from './prisma-row-mappers.js';
+import { CARD_WITH_PROJECT_KEY, toCardWithProjectKey } from './prisma-row-mappers.js';
 
 export class PrismaCardRepository implements CardRepository {
   constructor(private readonly db: Prisma.TransactionClient) {}
 
   async findById(boardId: string, cardId: string): Promise<Card | null> {
-    const row = await this.db.card.findFirst({ where: { id: cardId, boardId, archivedAt: null } });
-    return row === null ? null : toCard(row);
+    const row = await this.db.card.findFirst({
+      where: { id: cardId, boardId, archivedAt: null },
+      include: CARD_WITH_PROJECT_KEY,
+    });
+    return row === null ? null : toCardWithProjectKey(row);
   }
 
   countInColumn(columnId: string): Promise<number> {
@@ -56,8 +59,9 @@ export class PrismaCardRepository implements CardRepository {
     return last?.rank ?? null;
   }
 
-  async insert(card: Card): Promise<void> {
-    await this.db.card.create({
+  async insert(card: Card): Promise<Card> {
+    const row = await this.db.card.create({
+      include: CARD_WITH_PROJECT_KEY,
       data: {
         id: card.id,
         boardId: card.boardId,
@@ -65,11 +69,14 @@ export class PrismaCardRepository implements CardRepository {
         title: card.title,
         description: card.description,
         rank: card.rank,
+        assigneeId: card.assigneeId,
+        labels: [...card.labels],
         version: card.version,
         createdAt: card.createdAt,
         updatedAt: card.updatedAt,
       },
     });
+    return toCardWithProjectKey(row);
   }
 
   async update(card: Card, expectedVersion: number): Promise<void> {
@@ -80,6 +87,8 @@ export class PrismaCardRepository implements CardRepository {
         title: card.title,
         description: card.description,
         rank: card.rank,
+        assigneeId: card.assigneeId,
+        labels: [...card.labels],
         version: card.version,
         updatedAt: card.updatedAt,
       },

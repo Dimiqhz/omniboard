@@ -5,7 +5,10 @@
     "target": "ES2022",
     "module": "preserve",
     "moduleResolution": "bundler",
-    "paths": { "@omniboard/contracts": ["../../packages/contracts/src/index.ts"] },
+    "paths": {
+      "@omniboard/contracts": ["../../packages/contracts/src/index.ts"],
+      "@omniboard/tokens": ["../../packages/tokens/src/index.ts"]
+    },
     "experimentalDecorators": true,
     "importHelpers": true,
     "noImplicitReturns": true,

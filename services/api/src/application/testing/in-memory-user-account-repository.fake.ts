@@ -22,6 +22,8 @@ export class InMemoryUserAccountRepository implements UserAccountRepository {
   readonly users = new Map<string, StoredUserCredentials>();
   readonly organizations = new Map<string, StoredOrganization>();
   readonly memberships: StoredMembership[] = [];
+  /** When each registered user consented to data processing. */
+  readonly consentGivenAt = new Map<string, Date>();
   /**
    * Makes the next `createWithOrganization` fail after the user row is inserted, to test atomicity.
    */
@@ -52,6 +54,7 @@ export class InMemoryUserAccountRepository implements UserAccountRepository {
       this.users.delete(user.id);
       return Promise.reject(new Error('transaction rolled back'));
     }
+    this.consentGivenAt.set(user.id, user.consentGivenAt);
     this.organizations.set(organization.id, { ...organization });
     this.memberships.push({ organizationId: organization.id, userId: user.id, role: ownerRole });
     return Promise.resolve();

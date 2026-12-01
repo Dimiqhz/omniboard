@@ -6,12 +6,19 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run --reporter=verbose",
     "lint": "eslint ."
   },
   "dependencies": {
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
+    "@reduxjs/toolkit": "2.15.0",
+    "@tanstack/react-virtual": "3.14.29",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-redux": "9.3.1",
+    "socket.io-client": "4.8.3"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",

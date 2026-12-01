@@ -1,0 +1,53 @@
+.ob-text-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-4);
+}
+
+.ob-text-field__label {
+  font: var(--ob-font-caption);
+  font-weight: 500;
+  color: var(--ob-color-text-muted);
+}
+
+.ob-text-field__input {
+  display: block;
+  width: 100%;
+  height: var(--ob-size-field);
+  padding: 0 var(--ob-space-12);
+  border: 1px solid var(--ob-color-border-strong);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-base);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-body);
+  transition: border-color var(--ob-duration-fast) var(--ob-ease-move);
+}
+
+.ob-text-field__input:hover:not(:disabled),
+.ob-text-field__input:focus {
+  border-color: var(--ob-color-text-primary);
+}
+
+.ob-text-field__input:read-only {
+  background: var(--ob-color-bg-sunken);
+}
+
+.ob-text-field__input:disabled {
+  color: var(--ob-color-text-muted);
+  border-color: var(--ob-color-border-default);
+  cursor: not-allowed;
+}
+
+.ob-text-field--invalid .ob-text-field__input {
+  border-color: var(--ob-color-status-danger);
+  box-shadow: var(--ob-shadow-invalid);
+}
+
+.ob-text-field__note {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-text-field__note--error {
+  color: var(--ob-color-status-danger);
+}

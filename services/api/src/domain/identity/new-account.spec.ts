@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ConsentRequiredError } from '../errors/consent-required.error.js';
 import { InvalidEmailError } from '../errors/invalid-email.error.js';
 import { InvalidNameError } from '../errors/invalid-name.error.js';
 import {
@@ -17,10 +18,15 @@ const input: NewAccountInput = {
   displayName: '  Анна Соколова ',
   organizationName: ' Northern Loop ',
   passwordHash: 'hash',
+  hasConsent: true,
   now: NOW,
 };
 
 describe('createNewAccount', () => {
+  it('refuses an account without the consent to data processing', () => {
+    expect(() => createNewAccount({ ...input, hasConsent: false })).toThrow(ConsentRequiredError);
+  });
+
   it('builds the organization, the user and the owner role from normalized input', () => {
     expect(createNewAccount(input)).toEqual({
       organization: {
@@ -34,6 +40,7 @@ describe('createNewAccount', () => {
         displayName: 'Анна Соколова',
         passwordHash: 'hash',
         createdAt: NOW,
+        consentGivenAt: NOW,
       },
       ownerRole: 'owner',
     });

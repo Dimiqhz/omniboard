@@ -281,6 +281,7 @@ describe('Auth stores (e2e)', () => {
         displayName: 'Анна Петрова',
         organizationName: 'Команда платформы',
         passwordHash,
+        hasConsent: true,
         now: NOW,
       });
     }

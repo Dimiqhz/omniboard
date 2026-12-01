@@ -8,13 +8,10 @@ import { principalOf, type AuthenticatedRequest } from './current-principal.deco
 import { REQUIRED_PERMISSION_KEY } from './require-permission.decorator.js';
 import { ValidationFailedException } from './validation-failed.exception.js';
 
-/**
- * Maps a path parameter to the kind of resource it names; the organization is derived from it,
- * never sent.
- */
 const RESOURCE_PARAMS = [
   ['projectId', 'project'],
   ['boardId', 'board'],
+  ['channelId', 'channel'],
 ] as const;
 
 const uuidSchema = z.uuid();
@@ -26,7 +23,7 @@ const uuidSchema = z.uuid();
 export class PermissionRouteConfigurationError extends Error {
   constructor(routeName: string) {
     super(
-      `Route ${routeName} requires a permission but has no single projectId or boardId parameter.`,
+      `Route ${routeName} requires a permission but has no single projectId, boardId or channelId parameter.`,
     );
     this.name = 'PermissionRouteConfigurationError';
   }

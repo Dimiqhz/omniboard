@@ -9,6 +9,7 @@ import { apiErrorBodySchema } from '@omniboard/contracts';
 import { describe, expect, it } from 'vitest';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import type { DomainError } from '../../domain/errors/domain-error.js';
+import { ConsentRequiredError } from '../../domain/errors/consent-required.error.js';
 import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
@@ -82,6 +83,7 @@ const authCases: readonly (readonly [string, DomainError, number, string])[] = [
     'INVALID_CREDENTIALS',
   ],
   ['EmailTakenError', new EmailTakenError(SENSITIVE_TEXT), 409, 'EMAIL_TAKEN'],
+  ['ConsentRequiredError', new ConsentRequiredError(SENSITIVE_TEXT), 400, 'VALIDATION_FAILED'],
   ['InvalidSessionError', new InvalidSessionError(SENSITIVE_TEXT), 401, 'INVALID_SESSION'],
   [
     'RefreshReuseDetectedError',

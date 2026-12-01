@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ConsentRequiredError } from './consent-required.error.js';
 import { ColumnNotEmptyError } from './column-not-empty.error.js';
 import { DomainError } from './domain-error.js';
 import { EmailTakenError } from './email-taken.error.js';
@@ -32,6 +33,7 @@ describe('domain errors', () => {
     [RefreshReuseDetectedError, 'REFRESH_REUSE_DETECTED'],
     [ForbiddenError, 'FORBIDDEN'],
     [EmailTakenError, 'EMAIL_TAKEN'],
+    [ConsentRequiredError, 'CONSENT_REQUIRED'],
     [InvalidEmailError, 'INVALID_EMAIL'],
     [InvalidPasswordError, 'INVALID_PASSWORD'],
   ])('%o is a DomainError with its own code %s', (ErrorClass, code) => {

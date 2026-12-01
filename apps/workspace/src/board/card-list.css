@@ -1,0 +1,29 @@
+.ob-card-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ob-space-8);
+}
+
+.ob-card-list--over {
+  background: var(--ob-color-bg-hover);
+}
+
+.ob-card-list__inner {
+  position: relative;
+  width: 100%;
+}
+
+.ob-card-list__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: var(--ob-space-8);
+}
+
+.ob-card-list__empty {
+  padding: var(--ob-space-8);
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}

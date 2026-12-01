@@ -1,0 +1,34 @@
+.ob-board-cursors {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ob-board-cursors__item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ob-space-4);
+  transition: transform var(--ob-duration-fast) var(--ob-ease-move);
+}
+
+.ob-board-cursors__pointer {
+  width: var(--ob-space-8);
+  height: var(--ob-space-8);
+  border: 1px solid var(--ob-color-bg-base);
+  border-radius: var(--ob-radius-full);
+  background: var(--ob-color-accent-fill);
+}
+
+.ob-board-cursors__name {
+  padding: 0 var(--ob-space-4);
+  border-radius: var(--ob-radius-1);
+  background: var(--ob-color-accent-fill);
+  color: var(--ob-color-text-on-accent);
+  font: var(--ob-font-caption);
+  white-space: nowrap;
+}

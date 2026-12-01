@@ -1,0 +1,11 @@
+.ob-presence-stack {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-4);
+}
+
+.ob-presence-stack__more {
+  margin-left: var(--ob-space-8);
+  font: var(--ob-font-mono-label);
+  color: var(--ob-color-text-muted);
+}

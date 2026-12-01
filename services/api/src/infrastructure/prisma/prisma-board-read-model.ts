@@ -15,7 +15,14 @@ import { MAX_COLUMNS_PER_BOARD } from '../../domain/column/column.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import type { PrismaClient } from './generated/client.js';
 import { PRISMA_CLIENT } from './prisma-client.provider.js';
-import { toBoard, toCard, toCardEventRecord, toColumn } from './prisma-row-mappers.js';
+import {
+  CARD_WITH_PROJECT_KEY,
+  toBoard,
+  toCard,
+  toCardWithProjectKey,
+  toCardEventRecord,
+  toColumn,
+} from './prisma-row-mappers.js';
 
 const CURSOR_SEPARATOR = '|';
 const CURSOR_PATTERN =
@@ -31,7 +38,6 @@ function encodeCursor(position: HistoryPosition): string {
   return Buffer.from(text, 'utf8').toString('base64url');
 }
 
-/** Decodes a client-supplied cursor, rejecting anything this module did not issue. */
 function decodeCursor(cursor: string): HistoryPosition {
   const match = CURSOR_PATTERN.exec(Buffer.from(cursor, 'base64url').toString('utf8'));
   const [, occurredAt, id] = match ?? [];
@@ -60,7 +66,10 @@ export class PrismaBoardReadModel implements BoardReadModel {
 
   /** Uses three queries regardless of board size: the board, its columns and its cards. */
   async getBoard(boardId: string): Promise<BoardView | null> {
-    const board = await this.client.board.findFirst({ where: { id: boardId, archivedAt: null } });
+    const board = await this.client.board.findFirst({
+      where: { id: boardId, archivedAt: null },
+      include: { project: { select: { key: true } } },
+    });
     if (board === null) return null;
     const inBoard = { boardId, archivedAt: null };
     const [columns, cards] = await Promise.all([
@@ -78,15 +87,16 @@ export class PrismaBoardReadModel implements BoardReadModel {
     return {
       board: toBoardDto(toBoard(board)),
       columns: columns.map((row) => toColumnDto(toColumn(row))),
-      cards: cards.map((row) => toCardDto(toCard(row))),
+      cards: cards.map((row) => toCardDto(toCard(row, board.project.key))),
     };
   }
 
   async getCard(boardId: string, cardId: string): Promise<CardDto | null> {
     const row = await this.client.card.findFirst({
       where: { id: cardId, boardId, archivedAt: null },
+      include: CARD_WITH_PROJECT_KEY,
     });
-    return row === null ? null : toCardDto(toCard(row));
+    return row === null ? null : toCardDto(toCardWithProjectKey(row));
   }
 
   async getCardHistory(

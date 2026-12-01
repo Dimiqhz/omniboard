@@ -50,6 +50,8 @@ export function createCard(
   fields: {
     title?: string;
     description?: string;
+    assigneeId?: string | null;
+    labels?: string[];
     afterCardId?: string;
     beforeCardId?: string;
   } = {},

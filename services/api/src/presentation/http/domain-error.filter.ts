@@ -11,9 +11,12 @@ import {
 import type { ApiErrorCode } from '@omniboard/contracts';
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
+import { ConsentRequiredError } from '../../domain/errors/consent-required.error.js';
+import { ChannelNameTakenError } from '../../domain/errors/channel-name-taken.error.js';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { InvalidChatPayloadError } from '../../domain/errors/invalid-chat-payload.error.js';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
 import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
@@ -46,9 +49,12 @@ export type AuthErrorCode =
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE';
 
+/** Error codes of the chat API, kept outside `ApiErrorCode`. */
+export type ChatErrorCode = 'CHANNEL_NAME_TAKEN';
+
 export interface ErrorResponse {
   readonly status: number;
-  readonly code: ApiErrorCode | AuthErrorCode;
+  readonly code: ApiErrorCode | AuthErrorCode | ChatErrorCode;
   readonly message: string;
   /** Seconds for the `Retry-After` header; set for 429 only. */
   readonly retryAfterSeconds?: number;
@@ -60,13 +66,15 @@ interface ErrorBody {
 
 type ErrorClass = abstract new (...args: never[]) => Error;
 
+/** Also shown by the registration form when the consent box is not ticked. */
+export const CONSENT_REQUIRED_MESSAGE = 'Нужно согласие на обработку персональных данных';
+
 const NOT_FOUND_RESPONSE: ErrorResponse = {
   status: HttpStatus.NOT_FOUND,
   code: 'NOT_FOUND',
   message: 'Объект не найден',
 };
 
-/** Response texts are fixed per class because domain or framework messages may carry user input. */
 const DOMAIN_ERROR_RESPONSES: readonly (readonly [ErrorClass, ErrorResponse])[] = [
   [NotFoundError, NOT_FOUND_RESPONSE],
   [
@@ -139,6 +147,30 @@ const DOMAIN_ERROR_RESPONSES: readonly (readonly [ErrorClass, ErrorResponse])[] 
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       code: 'VALIDATION_FAILED',
       message: `Пароль должен быть длиной от ${String(PASSWORD_MIN_LENGTH)} до ${String(PASSWORD_MAX_LENGTH)} символов`,
+    },
+  ],
+  [
+    InvalidChatPayloadError,
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      code: 'VALIDATION_FAILED',
+      message: 'Запрос не может быть применён к этому каналу',
+    },
+  ],
+  [
+    ChannelNameTakenError,
+    {
+      status: HttpStatus.CONFLICT,
+      code: 'CHANNEL_NAME_TAKEN',
+      message: 'Канал с таким названием уже есть в проекте',
+    },
+  ],
+  [
+    ConsentRequiredError,
+    {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'VALIDATION_FAILED',
+      message: CONSENT_REQUIRED_MESSAGE,
     },
   ],
   [
@@ -218,10 +250,6 @@ const INTERNAL_RESPONSE: ErrorResponse = {
   message: 'Внутренняя ошибка сервера',
 };
 
-/**
- * Client error status of an Express middleware (body-parser) failure, which is an `http-errors`
- * object rather than an `HttpException`.
- */
 function middlewareClientStatus(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   if (!('status' in error) || !('expose' in error)) return undefined;

@@ -30,18 +30,26 @@ import { AuthorizeAction } from '../../application/authorization/authorize-actio
 import { MoveCardCommand } from '../../application/cards/move-card.command.js';
 import { CLOCK, type Clock } from '../../application/clock.port.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { ChatIntents } from './chat-intents.js';
 import { CursorThrottle } from './cursor-throttle.js';
 import { emitServerEvent } from './emit-server-event.js';
 import { createHandshakeMiddleware } from './handshake-auth.js';
 import { ackFromError, failAck, okAck } from './intent-ack.js';
 import { listParticipants, participantOf } from './presence.js';
+import { readAccessOf } from './room-access.js';
 import {
   CURSOR_MEMBERSHIP_FRESH_MS,
   MAX_ROOMS_PER_SOCKET,
   SUBSCRIPTION_RECHECK_INTERVAL_MS,
 } from './realtime-limits.js';
 import { startSessionWatch } from './session-watch.js';
-import { joinedRooms, type RealtimeServer, type RealtimeSocket, roomName } from './socket-data.js';
+import {
+  joinedRooms,
+  type RealtimeServer,
+  type RealtimeSocket,
+  roomName,
+  userRoomName,
+} from './socket-data.js';
 
 const v = REALTIME_SCHEMA_VERSION;
 
@@ -55,7 +63,6 @@ interface RoomCheck {
 
 type SessionClosedCode = ServerEvents['session.closed']['code'];
 
-/** Keeps only the use case input; wire fields `v`, `boardId` and `cardId` stay at the edge. */
 function moveRequestOf(intent: ClientIntents['card.move']): MoveCardRequest {
   const { toColumnId, expectedVersion, afterCardId, beforeCardId } = intent;
   return {
@@ -91,6 +98,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly authorize: AuthorizeAction,
     private readonly commands: CommandBus,
     private readonly queries: QueryBus,
+    private readonly chat: ChatIntents,
   ) {}
 
   afterInit(server: RealtimeServer): void {
@@ -101,6 +109,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   handleConnection(socket: RealtimeSocket): void {
+    void Promise.resolve(socket.join(userRoomName(socket.data.userId))).catch((error: unknown) => {
+      logger.error({
+        event: 'realtime_user_room_failed',
+        errorClass: error instanceof Error ? error.constructor.name : typeof error,
+      });
+    });
     const stopWatch = startSessionWatch({
       expiresAtMs: socket.data.tokenExpiresAtMs,
       recheckIntervalMs: this.recheckIntervalMs,
@@ -127,6 +141,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     return this.handleIntent(socket, 'room.leave', body, async ({ room }) => {
       if (socket.rooms.has(roomName(room))) {
         await socket.leave(roomName(room));
+        if (room.kind === 'chat') this.chat.forgetChannel(socket, room.id);
         this.announceLeft(socket, room);
       }
       return okAck();
@@ -154,10 +169,23 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   moveCursor(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
     return this.handleIntent(socket, 'cursor.move', body, async (intent) => {
       if (!socket.rooms.has(roomName(intent.room))) return failAck('forbidden');
+      if (intent.room.kind === 'chat') return failAck('room_unavailable');
       await this.requireReadableRoom(socket, intent.room);
       this.cursorThrottleOf(socket).submit(intent);
       return okAck();
     });
+  }
+
+  @SubscribeMessage('chat.send')
+  sendChatMessage(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'chat.send', body, (intent) => this.chat.send(socket, intent));
+  }
+
+  @SubscribeMessage('chat.typing')
+  chatTyping(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'chat.typing', body, (intent) =>
+      this.chat.typing(socket, intent),
+    );
   }
 
   private async handleIntent<Name extends ClientIntentName>(
@@ -196,11 +224,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     if (latest !== undefined && nowMs - latest.atMs < CURSOR_MEMBERSHIP_FRESH_MS) {
       return latest.result;
     }
-    const result = this.authorize.execute(
-      socket.data.userId,
-      { kind: 'board', id: room.id },
-      'board:read',
-    );
+    const access = readAccessOf(room);
+    const result =
+      access === undefined
+        ? Promise.reject(new ForbiddenError('Action is not permitted.'))
+        : this.authorize.execute(socket.data.userId, access.resource, access.permission);
     checks.set(name, { atMs: nowMs, result });
     result.catch(() => {
       if (checks.get(name)?.result === result) checks.delete(name);
@@ -215,12 +243,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   private async dropUnreadableRooms(socket: RealtimeSocket): Promise<void> {
     let hasLostRoom = false;
     for (const room of joinedRooms(socket)) {
+      const access = readAccessOf(room);
+      if (access === undefined) continue;
       try {
-        await this.authorize.execute(
-          socket.data.userId,
-          { kind: 'board', id: room.id },
-          'board:read',
-        );
+        await this.authorize.execute(socket.data.userId, access.resource, access.permission);
       } catch (error) {
         if (!(error instanceof ForbiddenError)) {
           logger.error({
@@ -231,6 +257,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         }
         hasLostRoom = true;
         await socket.leave(roomName(room));
+        if (room.kind === 'chat') this.chat.forgetChannel(socket, room.id);
         this.verifiedRooms.get(socket)?.delete(roomName(room));
         this.announceLeft(socket, room);
       }
@@ -239,8 +266,16 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   private async join(socket: RealtimeSocket, room: Room): Promise<IntentAck> {
-    if (room.kind !== 'board') return failAck('room_unavailable');
-    await this.authorize.execute(socket.data.userId, { kind: 'board', id: room.id }, 'board:read');
+    const access = readAccessOf(room);
+    if (access === undefined) return failAck('room_unavailable');
+    try {
+      await this.authorize.execute(socket.data.userId, access.resource, access.permission);
+    } catch (error) {
+      if (room.kind === 'chat' && error instanceof ForbiddenError) {
+        return failAck('room_unavailable');
+      }
+      throw error;
+    }
     const name = roomName(room);
     const alreadyJoined = socket.rooms.has(name);
     if (!alreadyJoined && joinedRooms(socket).length >= MAX_ROOMS_PER_SOCKET) {

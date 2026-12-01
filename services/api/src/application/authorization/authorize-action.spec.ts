@@ -16,18 +16,51 @@ const PRINCIPAL = '9b2e4c70-1a35-4d86-b7f3-0c8e6a21d594';
 const BOARD_A: ResourceRef = { kind: 'board', id: '11111111-1111-4111-8111-111111111111' };
 const PROJECT_A: ResourceRef = { kind: 'project', id: '22222222-2222-4222-8222-222222222222' };
 const BOARD_B: ResourceRef = { kind: 'board', id: '33333333-3333-4333-8333-333333333333' };
+const CHANNEL_A: ResourceRef = { kind: 'channel', id: '55555555-5555-4555-8555-555555555555' };
+const DIRECT_A: ResourceRef = { kind: 'channel', id: '66666666-6666-4666-8666-666666666666' };
+const PEER = '7c1d9e20-4b83-4a56-9d07-1e8f3a6b2c45';
 
 const EXPECTED: Record<MembershipRole, Record<Permission, boolean>> = {
-  owner: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  admin: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  member: { 'board:read': true, 'board:manage': false, 'card:write': true },
-  viewer: { 'board:read': true, 'board:manage': false, 'card:write': false },
+  owner: {
+    'board:read': true,
+    'board:manage': true,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': true,
+  },
+  admin: {
+    'board:read': true,
+    'board:manage': true,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': true,
+  },
+  member: {
+    'board:read': true,
+    'board:manage': false,
+    'card:write': true,
+    'chat:read': true,
+    'chat:write': true,
+    'channel:manage': false,
+  },
+  viewer: {
+    'board:read': true,
+    'board:manage': false,
+    'card:write': false,
+    'chat:read': true,
+    'chat:write': false,
+    'channel:manage': false,
+  },
 };
 
 function setup(role?: MembershipRole) {
   const resolver = new InMemoryResourceScopeResolver();
   resolver.addResource(BOARD_A, ORG_A);
   resolver.addResource(PROJECT_A, ORG_A);
+  resolver.addResource(CHANNEL_A, ORG_A);
+  resolver.addResource(DIRECT_A, ORG_A, [PEER]);
   resolver.addResource(BOARD_B, ORG_B);
   if (role !== undefined) resolver.addMembership(ORG_A, PRINCIPAL, role);
   return { resolver, authorize: new AuthorizeAction(resolver) };
@@ -38,7 +71,7 @@ describe('AuthorizeAction', () => {
     for (const role of MEMBERSHIP_ROLES) {
       for (const permission of PERMISSIONS) {
         const isAllowed = EXPECTED[role][permission];
-        for (const resource of [BOARD_A, PROJECT_A]) {
+        for (const resource of [BOARD_A, PROJECT_A, CHANNEL_A]) {
           it(`${role} ${isAllowed ? 'may' : 'may not'} ${permission} on a ${resource.kind}`, async () => {
             const { authorize } = setup(role);
 
@@ -146,5 +179,25 @@ describe('AuthorizeAction', () => {
     await expect(authorize.execute(PRINCIPAL, BOARD_A, 'board:read')).rejects.toThrow(
       'database down',
     );
+  });
+
+  describe('a direct channel', () => {
+    it('is closed to an organization member who is not one of the pair', async () => {
+      const { authorize } = setup('owner');
+
+      await expect(authorize.execute(PRINCIPAL, DIRECT_A, 'chat:read')).rejects.toThrow(
+        ForbiddenError,
+      );
+    });
+
+    it('is open to a member of the pair with the role of the organization', async () => {
+      const { resolver, authorize } = setup('member');
+      resolver.addResource(DIRECT_A, ORG_A, [PEER, PRINCIPAL]);
+
+      await expect(authorize.execute(PRINCIPAL, DIRECT_A, 'chat:write')).resolves.toBeUndefined();
+      await expect(authorize.execute(PRINCIPAL, DIRECT_A, 'channel:manage')).rejects.toThrow(
+        ForbiddenError,
+      );
+    });
   });
 });

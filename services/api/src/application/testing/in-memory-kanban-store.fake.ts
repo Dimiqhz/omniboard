@@ -4,6 +4,7 @@ import type { Column } from '../../domain/column/column.js';
 import type { CardEventRecord } from '../kanban-unit-of-work.port.js';
 
 interface KanbanSnapshot {
+  readonly cardCounters: Map<string, number>;
   readonly boards: Map<string, Board>;
   readonly columns: Map<string, Column>;
   readonly cards: Map<string, Card>;
@@ -12,6 +13,8 @@ interface KanbanSnapshot {
   readonly archivedColumnIds: Set<string>;
   readonly archivedCardIds: Set<string>;
 }
+
+export const DEFAULT_PROJECT_KEY = 'TST';
 
 /** Plain code-unit comparison, the same order as PostgreSQL with `COLLATE "C"`. */
 export function compareRanks(first: string, second: string): number {
@@ -25,6 +28,10 @@ export function compareRanks(first: string, second: string): number {
  */
 export class InMemoryKanbanStore {
   projectIds = new Set<string>();
+  /** Key of each project; a project without an entry has the key `TST`. */
+  projectKeys = new Map<string, string>();
+  /** The last card number issued per project. */
+  cardCounters = new Map<string, number>();
   boards = new Map<string, Board>();
   columns = new Map<string, Column>();
   cards = new Map<string, Card>();
@@ -37,8 +44,20 @@ export class InMemoryKanbanStore {
   /** Every board id locked for update; never rolled back. */
   lockedBoardIds: string[] = [];
 
+  /** Issues the project's next card number, as the database counter does. */
+  nextCardNumber(projectId: string): number {
+    const next = (this.cardCounters.get(projectId) ?? 0) + 1;
+    this.cardCounters.set(projectId, next);
+    return next;
+  }
+
+  projectKeyOf(projectId: string): string {
+    return this.projectKeys.get(projectId) ?? DEFAULT_PROJECT_KEY;
+  }
+
   snapshot(): KanbanSnapshot {
     return {
+      cardCounters: new Map(this.cardCounters),
       boards: new Map(this.boards),
       columns: new Map(this.columns),
       cards: new Map(this.cards),
@@ -50,6 +69,7 @@ export class InMemoryKanbanStore {
   }
 
   restore(snapshot: KanbanSnapshot): void {
+    this.cardCounters = snapshot.cardCounters;
     this.boards = snapshot.boards;
     this.columns = snapshot.columns;
     this.cards = snapshot.cards;

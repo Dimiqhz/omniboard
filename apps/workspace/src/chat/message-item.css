@@ -1,0 +1,54 @@
+.ob-message {
+  display: flex;
+  gap: var(--ob-space-12);
+  padding: var(--ob-space-8) var(--ob-space-24);
+}
+
+.ob-message--mention {
+  background: var(--ob-color-bg-selected);
+  box-shadow: inset 2px 0 0 var(--ob-color-accent-fill);
+}
+
+.ob-message--pending {
+  color: var(--ob-color-text-muted);
+}
+
+.ob-message__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ob-space-2);
+  min-width: 0;
+}
+
+.ob-message__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ob-space-8);
+}
+
+.ob-message__author {
+  font: var(--ob-font-body-strong);
+}
+
+.ob-message__time {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-message__you {
+  font: var(--ob-font-mono-label);
+  color: var(--ob-color-text-primary);
+}
+
+.ob-message__delivery {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-12);
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-message__delivery--failed {
+  color: var(--ob-color-status-danger);
+}

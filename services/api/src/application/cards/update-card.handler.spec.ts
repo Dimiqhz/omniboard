@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CardUpdated } from '../../domain/card/card-updated.event.js';
+import { AssigneeNotMemberError } from '../../domain/errors/assignee-not-member.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
@@ -30,7 +31,13 @@ function setup() {
     columnId: OTHER_COLUMN_ID,
     rank: 'G',
   });
-  const handler = new UpdateCardHandler(kit.unitOfWork, kit.ids, kit.clock, kit.eventBus);
+  const handler = new UpdateCardHandler(
+    kit.unitOfWork,
+    kit.ids,
+    kit.clock,
+    kit.eventBus,
+    kit.assignees,
+  );
   return { kit, handler };
 }
 
@@ -154,5 +161,103 @@ describe('UpdateCardHandler', () => {
 
     expect(kit.store.cardEvents).toEqual([]);
     expect(kit.eventBus.published).toEqual([]);
+  });
+});
+
+describe('UpdateCardHandler: assignee and labels', () => {
+  const USER_ID = '5f1c0e9a-7b24-4d3e-8a61-2c9d4b7e0f13';
+  const ASSIGNED_CARD_ID = 'f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f3f3';
+
+  function update(changes: { assigneeId?: string | null; labels?: string[]; title?: string }) {
+    return new UpdateCardCommand(BOARD_ID, CARD_ID, { ...changes, expectedVersion: 3 });
+  }
+
+  it('assigns a member, bumps the version and names the field in the event', async () => {
+    const { kit, handler } = setup();
+    kit.assignees.allow(BOARD_ID, USER_ID);
+
+    const dto = await handler.execute(update({ assigneeId: USER_ID }));
+
+    expect(dto).toMatchObject({ assigneeId: USER_ID, version: 4 });
+    expect(kit.store.cardEvents.map((event) => event.changedFields)).toEqual([['assigneeId']]);
+  });
+
+  it('clears the assignee with null without a membership lookup', async () => {
+    const { kit, handler } = setup();
+    seedCard(kit, {
+      id: ASSIGNED_CARD_ID,
+      boardId: BOARD_ID,
+      columnId: COLUMN_ID,
+      rank: 'V',
+      assigneeId: USER_ID,
+    });
+
+    const dto = await handler.execute(
+      new UpdateCardCommand(BOARD_ID, ASSIGNED_CARD_ID, { assigneeId: null, expectedVersion: 1 }),
+    );
+
+    expect(dto.assigneeId).toBeNull();
+    expect(kit.assignees.lookups).toEqual([]);
+  });
+
+  it('replaces the labels and clears them with an empty list', async () => {
+    const { kit, handler } = setup();
+
+    const replaced = await handler.execute(update({ labels: [' bug ', 'backend'] }));
+    const cleared = await handler.execute(
+      new UpdateCardCommand(BOARD_ID, CARD_ID, { labels: [], expectedVersion: 4 }),
+    );
+
+    expect(replaced.labels).toEqual(['bug', 'backend']);
+    expect(cleared.labels).toEqual([]);
+    expect(kit.store.cardEvents.map((event) => event.changedFields)).toEqual([
+      ['labels'],
+      ['labels'],
+    ]);
+  });
+
+  it('keeps the assignee and the labels when only the title changes', async () => {
+    const { kit, handler } = setup();
+    kit.assignees.allow(BOARD_ID, USER_ID);
+    await handler.execute(update({ assigneeId: USER_ID, labels: ['bug'] }));
+
+    const dto = await handler.execute(
+      new UpdateCardCommand(BOARD_ID, CARD_ID, { title: 'Другое', expectedVersion: 4 }),
+    );
+
+    expect(dto).toMatchObject({ assigneeId: USER_ID, labels: ['bug'], title: 'Другое' });
+  });
+
+  it('keeps the number and the key of the card through an update', async () => {
+    const { handler } = setup();
+
+    const dto = await handler.execute(update({ title: 'Другое' }));
+
+    expect(dto).toMatchObject({ number: 1, key: 'TST-1' });
+  });
+
+  it('rejects an assignee outside the organization and leaves the card as it was', async () => {
+    const { kit, handler } = setup();
+
+    await expect(handler.execute(update({ assigneeId: USER_ID }))).rejects.toThrow(
+      AssigneeNotMemberError,
+    );
+
+    expect(kit.store.cards.get(CARD_ID)).toMatchObject({ assigneeId: null, version: 3 });
+    expect(kit.store.cardEvents).toEqual([]);
+    expect(kit.eventBus.published).toEqual([]);
+  });
+
+  it.each([
+    ['more than ten', Array.from({ length: 11 }, (_, index) => `l${String(index)}`)],
+    ['a repeated one', ['bug', 'bug']],
+    ['one with U+0000', ['a\u0000b']],
+    ['one over 32 characters', ['x'.repeat(33)]],
+  ])('rejects labels with %s and leaves the card as it was', async (_label, labels) => {
+    const { kit, handler } = setup();
+
+    await expect(handler.execute(update({ labels }))).rejects.toThrow(InvalidNameError);
+
+    expect(kit.store.cards.get(CARD_ID)).toMatchObject({ labels: [], version: 3 });
   });
 });

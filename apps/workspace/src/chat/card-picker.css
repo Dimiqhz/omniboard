@@ -1,0 +1,59 @@
+.ob-card-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-8);
+  padding: var(--ob-space-12);
+  border: 1px solid var(--ob-color-border-default);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-raised);
+}
+
+.ob-card-picker__label {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-card-picker__input {
+  height: var(--ob-size-control-md);
+  padding: 0 var(--ob-space-8);
+  border: 1px solid var(--ob-color-border-strong);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-base);
+}
+
+.ob-card-picker__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-card-picker__item {
+  display: flex;
+  gap: var(--ob-space-12);
+  width: 100%;
+  padding: var(--ob-space-4) var(--ob-space-8);
+  border: 0;
+  border-radius: var(--ob-radius-1);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ob-card-picker__item:hover {
+  background: var(--ob-color-bg-hover);
+}
+
+.ob-card-picker__key {
+  font: var(--ob-font-mono-label);
+}
+
+.ob-card-picker__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ob-card-picker__empty {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}

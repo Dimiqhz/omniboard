@@ -1,0 +1,35 @@
+.ob-toast-region {
+  position: fixed;
+  left: var(--ob-space-16);
+  bottom: var(--ob-space-16);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-8);
+  width: min(var(--ob-size-toast), calc(100vw - var(--ob-space-32)));
+}
+
+.ob-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-space-8);
+  padding: var(--ob-space-8) var(--ob-space-8) var(--ob-space-8) var(--ob-space-16);
+  border: 1px solid var(--ob-color-border-strong);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-raised);
+  font: var(--ob-font-body);
+  animation: ob-toast-rise var(--ob-duration-fast) var(--ob-ease-enter);
+}
+
+.ob-toast--danger {
+  border-color: var(--ob-color-status-danger);
+  box-shadow: var(--ob-shadow-invalid);
+}
+
+@keyframes ob-toast-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ob-space-8));
+  }
+}

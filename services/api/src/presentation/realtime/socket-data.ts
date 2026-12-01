@@ -45,3 +45,12 @@ export function parseRoomName(name: string): Room | undefined {
 export function joinedRooms(socket: { readonly rooms: ReadonlySet<string> }): Room[] {
   return [...socket.rooms].flatMap((name) => parseRoomName(name) ?? []);
 }
+
+/**
+ * Personal room every connection joins on connect, used for per-user events such as unread
+ * activity. Not a contract room: it does not count toward `MAX_ROOMS_PER_SOCKET` and is not listed
+ * in `joinedRooms`.
+ */
+export function userRoomName(userId: string): string {
+  return `user:${userId}`;
+}

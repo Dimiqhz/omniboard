@@ -66,7 +66,11 @@ export interface CardRepository {
   /** The greatest rank in the column; `null` for an empty column. */
   findLastRank(columnId: string): Promise<string | null>;
 
-  insert(card: Card): Promise<void>;
+  /**
+   * Stores a new card and returns it with the project key and the number issued by the project
+   * (sequential in insertion order, never reused).
+   */
+  insert(card: Card): Promise<Card>;
 
   /**
    * Stores the next state of the card if its stored version equals `expectedVersion`, otherwise

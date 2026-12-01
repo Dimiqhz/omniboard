@@ -1,0 +1,5 @@
+export const CHAT_MESSAGE_BODY_MAX_LENGTH = 4000;
+export const CHAT_MESSAGE_CARD_IDS_MAX = 10;
+export const CHAT_MESSAGE_MENTIONS_MAX = 20;
+export const CHANNEL_NAME_MAX_LENGTH = 80;
+export const PROJECT_CHANNELS_MAX = 100;

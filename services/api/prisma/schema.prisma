@@ -1,3 +1,5 @@
+/// API database schema. Constraints Prisma cannot express (CHECK, `COLLATE "C"`, partial unique
+/// indexes on non-archived rows) are added manually in the initial migration.
 generator client {
   provider = "prisma-client"
   output   = "../src/infrastructure/prisma/generated"
@@ -24,6 +26,13 @@ enum LoginOutcome {
   @@map("login_outcome")
 }
 
+enum ChatChannelKind {
+  project
+  direct
+
+  @@map("chat_channel_kind")
+}
+
 enum CardEventType {
   created
   updated
@@ -33,24 +42,34 @@ enum CardEventType {
 }
 
 model Organization {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String
-  slug        String       @unique
-  memberships Membership[]
-  projects    Project[]
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  slug         String        @unique
+  memberships  Membership[]
+  projects     Project[]
+  chatChannels ChatChannel[]
 
   @@map("organizations")
 }
 
 model User {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email        String       @unique
-  displayName  String       @map("display_name")
-  passwordHash String?      @map("password_hash")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  memberships  Membership[]
-  cardEvents   CardEvent[]
-  loginEvents  LoginEvent[]
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String               @unique
+  displayName     String               @map("display_name")
+  /// NULL for seeded users, who cannot sign in without a password.
+  passwordHash    String?              @map("password_hash")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When consent to data processing was given; NULL for seeded users and users without recorded
+  /// consent.
+  consentGivenAt  DateTime?            @map("consent_given_at") @db.Timestamptz(3)
+  memberships     Membership[]
+  cardEvents      CardEvent[]
+  loginEvents     LoginEvent[]
+  assignedCards   Card[]
+  chatMemberships ChatChannelMember[]
+  chatMessages    ChatMessage[]
+  chatMentions    ChatMessageMention[]
+  chatReadCursors ChatReadCursor[]
 
   @@map("users")
 }
@@ -68,12 +87,16 @@ model Membership {
 }
 
 model Project {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
   key            String
   name           String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  /// Last card number issued in the project; incremented under a row lock by the
+  /// `cards_assign_number` trigger.
+  cardCounter    Int           @default(0) @map("card_counter")
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   boards         Board[]
+  chatChannels   ChatChannel[]
 
   @@unique([organizationId, key])
   @@map("projects")
@@ -98,7 +121,10 @@ model Column {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   boardId    String    @map("board_id") @db.Uuid
   name       String
+  /// The migration enforces `CHECK (wip_limit BETWEEN 1 AND 999)`.
   wipLimit   Int?      @map("wip_limit")
+  /// The migration sets `COLLATE "C"` and uniqueness of (`board_id`, `rank`) among non-archived
+  /// rows.
   rank       String
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
   board      Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
@@ -114,20 +140,33 @@ model Card {
   columnId    String      @map("column_id") @db.Uuid
   title       String
   description String      @default("")
+  /// The migration sets `COLLATE "C"` and uniqueness of (`column_id`, `rank`) among non-archived
+  /// rows.
   rank        String
+  /// Per-project number forming the card key with the project key. 0 means not yet assigned; the
+  /// `cards_assign_number` trigger replaces it on insert from `projects.card_counter`.
+  number      Int         @default(0)
+  /// Assignee, a member of the board's organization; cleared if the user is deleted.
+  assigneeId  String?     @map("assignee_id") @db.Uuid
+  /// The migration enforces `CHECK (cardinality(labels) <= 10)`; other label rules are checked by
+  /// the domain.
+  labels      String[]    @default([])
   version     Int         @default(1)
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
   archivedAt  DateTime?   @map("archived_at") @db.Timestamptz(3)
   board       Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
   column      Column      @relation(fields: [columnId], references: [id], onDelete: Restrict)
+  assignee    User?       @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   events      CardEvent[]
 
   @@index([boardId])
   @@index([columnId])
+  @@index([assigneeId])
   @@map("cards")
 }
 
+/// History for analytics: only names of changed fields, no values.
 model CardEvent {
   id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   cardId        String        @map("card_id") @db.Uuid
@@ -146,6 +185,8 @@ model CardEvent {
   @@map("card_events")
 }
 
+/// Log of sign-in attempts without email or password; the log adapter deletes rows older than 90
+/// days.
 model LoginEvent {
   id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId     String?      @map("user_id") @db.Uuid
@@ -158,4 +199,93 @@ model LoginEvent {
   @@index([occurredAt])
   @@index([userId])
   @@map("login_events")
+}
+
+/// A chat channel: a named project channel or a direct channel of two users. Message numbers come
+/// from `last_seq`, incremented under a row lock; type-dependent field rules are CHECK constraints
+/// in the migration.
+model ChatChannel {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  /// NULL for a direct channel.
+  projectId      String?             @map("project_id") @db.Uuid
+  kind           ChatChannelKind
+  /// NULL for a direct channel, which is shown under the other person's name.
+  name           String?
+  /// Ordered pair of user ids; unique, so a pair has one channel.
+  directKey      String?             @unique @map("direct_key")
+  /// The migration enforces `CHECK (last_seq >= 0)`.
+  lastSeq        BigInt              @default(0) @map("last_seq")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project        Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  members        ChatChannelMember[]
+  messages       ChatMessage[]
+  readCursors    ChatReadCursor[]
+
+  @@unique([projectId, name])
+  @@index([organizationId])
+  @@map("chat_channels")
+}
+
+/// Members of a direct channel (two rows); a project channel's members are the whole organization.
+model ChatChannelMember {
+  channelId String      @map("channel_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  channel   ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId])
+  @@map("chat_channel_members")
+}
+
+model ChatMessage {
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channelId       String               @map("channel_id") @db.Uuid
+  seq             BigInt
+  authorId        String               @map("author_id") @db.Uuid
+  /// Issued by the client; resending with the same id returns the stored message.
+  clientMessageId String               @map("client_message_id") @db.Uuid
+  /// The migration enforces `CHECK (char_length(body) BETWEEN 1 AND 4000)`.
+  body            String
+  /// The migration enforces `CHECK (cardinality(card_ids) <= 10)`.
+  cardIds         String[]             @default([]) @map("card_ids") @db.Uuid
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  channel         ChatChannel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author          User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  mentions        ChatMessageMention[]
+
+  @@unique([channelId, seq])
+  @@unique([authorId, clientMessageId])
+  @@map("chat_messages")
+}
+
+/// `channel_id` and `seq` are duplicated from the message so unread mentions can be counted by
+/// (`user_id`, `channel_id`, `seq`) without a join.
+model ChatMessageMention {
+  messageId String      @map("message_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  channelId String      @map("channel_id") @db.Uuid
+  seq       BigInt
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId, channelId, seq])
+  @@map("chat_message_mentions")
+}
+
+/// How far a member has read a channel; only moves forward. No row means nothing has been read.
+model ChatReadCursor {
+  channelId   String      @map("channel_id") @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  /// The migration enforces `CHECK (last_read_seq >= 0)`.
+  lastReadSeq BigInt      @default(0) @map("last_read_seq")
+  channel     ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId])
+  @@map("chat_read_cursors")
 }

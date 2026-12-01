@@ -3,6 +3,8 @@ import { CommandHandler, EventBus, type ICommandHandler, type IEventBus } from '
 import type { Card as CardDto } from '@omniboard/contracts';
 import { Card } from '../../domain/card/card.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
+import { ASSIGNEE_MEMBERSHIP, type AssigneeMembership } from './assignee-membership.port.js';
+import { assertAssigneeAllowed } from './assert-assignee-allowed.js';
 import { CLOCK, type Clock } from '../clock.port.js';
 import { ID_GENERATOR, type IdGenerator } from '../id-generator.port.js';
 import { KANBAN_UNIT_OF_WORK, type KanbanUnitOfWork } from '../kanban-unit-of-work.port.js';
@@ -17,10 +19,12 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(EventBus) private readonly eventBus: IEventBus,
+    @Inject(ASSIGNEE_MEMBERSHIP) private readonly assignees: AssigneeMembership,
   ) {}
 
   async execute(command: CreateCardCommand): Promise<CardDto> {
     const { boardId, request } = command;
+    await assertAssigneeAllowed(this.assignees, boardId, request.assigneeId);
     const { card, events } = await this.unitOfWork.run(
       async ({ boards, columns, cards, cardEvents }) => {
         if ((await boards.findByIdForUpdate(boardId)) === null) {
@@ -35,6 +39,8 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
             id: this.ids.next(),
             title: request.title,
             description: request.description,
+            assigneeId: request.assigneeId ?? null,
+            labels: request.labels ?? [],
             rank: await rankForCardPlacement(cards, column.id, request),
             now,
           },
@@ -44,10 +50,10 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
             cardsInBoard: await cards.countInBoard(boardId),
           },
         );
-        await cards.insert(created.card);
+        const stored = await cards.insert(created.card);
         await cardEvents.append({
           id: this.ids.next(),
-          cardId: created.card.id,
+          cardId: stored.id,
           boardId,
           type: 'created',
           fromColumnId: null,
@@ -56,7 +62,7 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
           changedFields: [],
           occurredAt: now,
         });
-        return created;
+        return { card: stored, events: created.events };
       },
     );
     this.eventBus.publishAll([...events]);

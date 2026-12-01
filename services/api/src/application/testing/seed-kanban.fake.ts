@@ -35,8 +35,17 @@ export function seedColumn(
 
 export function seedCard(
   kit: KanbanTestKit,
-  input: { id: string; boardId: string; columnId: string; rank: string; version?: number },
+  input: {
+    id: string;
+    boardId: string;
+    columnId: string;
+    rank: string;
+    version?: number;
+    assigneeId?: string | null;
+    labels?: readonly string[];
+  },
 ): Card {
+  const projectId = kit.store.boards.get(input.boardId)?.projectId ?? TEST_PROJECT_ID;
   const card = new Card({
     id: input.id,
     boardId: input.boardId,
@@ -44,6 +53,10 @@ export function seedCard(
     title: input.id,
     description: '',
     rank: input.rank,
+    number: kit.store.nextCardNumber(projectId),
+    projectKey: kit.store.projectKeyOf(projectId),
+    assigneeId: input.assigneeId ?? null,
+    labels: input.labels ?? [],
     version: input.version ?? 1,
     createdAt: SEED_TIME,
     updatedAt: SEED_TIME,

@@ -18,6 +18,15 @@ const validIntents = {
   'room.leave': { v, room },
   'card.move': { v, boardId, cardId, toColumnId: columnId, expectedVersion: 3 },
   'cursor.move': { v, room, x: 10.5, y: -20 },
+  'chat.send': {
+    v,
+    channelId: boardId,
+    clientMessageId: cardId,
+    body: 'Выкатываем в пятницу',
+    mentions: [columnId],
+    cardIds: [cardId],
+  },
+  'chat.typing': { v, channelId: boardId },
 } as const;
 
 function omitKey(source: object, key: string): Record<string, unknown> {
@@ -96,5 +105,27 @@ describe('clientIntentSchemas', () => {
     ['a string', '5'],
   ])('rejects a cursor x %s', (_label, x) => {
     expect(clientIntentSchemas['cursor.move'].safeParse({ v, room, x, y: 0 }).success).toBe(false);
+  });
+
+  describe('chat.send', () => {
+    const valid = validIntents['chat.send'];
+    const schema = clientIntentSchemas['chat.send'];
+
+    it('fills empty mention and card lists when they are omitted', () => {
+      const bare = omitKey(omitKey(valid, 'mentions'), 'cardIds');
+      expect(schema.parse(bare)).toEqual({ ...bare, mentions: [], cardIds: [] });
+    });
+
+    it('rejects a missing clientMessageId or channelId', () => {
+      expect(schema.safeParse(omitKey(valid, 'clientMessageId')).success).toBe(false);
+      expect(schema.safeParse(omitKey(valid, 'channelId')).success).toBe(false);
+    });
+
+    it('rejects a body with U+0000, a blank body and a body over the limit', () => {
+      expect(schema.safeParse({ ...valid, body: 'a\u0000b' }).success).toBe(false);
+      expect(schema.safeParse({ ...valid, body: '  \n ' }).success).toBe(false);
+      expect(schema.safeParse({ ...valid, body: 'x'.repeat(4001) }).success).toBe(false);
+      expect(schema.safeParse({ ...valid, body: 'x'.repeat(4000) }).success).toBe(true);
+    });
   });
 });

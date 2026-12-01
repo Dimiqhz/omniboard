@@ -1,0 +1,6 @@
+.ob-chat-typing {
+  min-height: var(--ob-space-20);
+  padding: 0 var(--ob-space-24);
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}

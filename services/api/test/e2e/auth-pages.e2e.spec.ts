@@ -34,6 +34,10 @@ function directiveOf(policy: string | undefined, name: string): string[] {
   return directive === undefined ? [] : directive.split(' ').slice(1);
 }
 
+function browserFormOrigin(referrerPolicy: string | undefined): string {
+  return referrerPolicy === 'no-referrer' ? 'null' : API_ORIGIN;
+}
+
 describe('sign-in and registration pages (e2e)', () => {
   let api: ApiTestApp;
 
@@ -92,6 +96,47 @@ describe('sign-in and registration pages (e2e)', () => {
     });
   });
 
+  describe('the documents the registration form links to', () => {
+    it.each([
+      ['/auth/policy', 'Политика обработки данных'],
+      ['/auth/consent', 'Согласие на обработку персональных данных'],
+    ])('serves %s as a marked draft with the same CSP as the forms', async (path, title) => {
+      const response = await getPage(path, CLIENT_ORIGIN);
+
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toMatch(/^text\/html; charset=utf-8/);
+      expect(response.text).toContain(`<h1>${title}</h1>`);
+      expect(response.text).toContain('Черновик.');
+      expect(response.text).toContain('<span class="need">[нужно:');
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(directiveOf(response.headers['content-security-policy'], 'default-src')).toEqual([
+        "'none'",
+      ]);
+      expect(response.headers['content-security-policy']).not.toContain('script-src');
+    });
+
+    it('is linked from the registration page with the redirect kept', async () => {
+      const response = await getPage('/auth/register', CLIENT_ORIGIN);
+
+      const redirect = encodeURIComponent(new URL(CLIENT_ORIGIN).href);
+      expect(response.text).toContain(`href="/auth/policy?redirect=${redirect}"`);
+      expect(response.text).toContain(`href="/auth/consent?redirect=${redirect}"`);
+      expect(response.text).toContain('type="checkbox" name="consent" value="on" required');
+    });
+
+    it.each(HOSTILE_REDIRECTS)(
+      'answers 400 for the redirect %s, like the forms',
+      async (redirect) => {
+        for (const path of ['/auth/policy', '/auth/consent']) {
+          const response = await getPage(path, redirect);
+
+          expect(response.status).toBe(400);
+          expect(response.text).not.toContain('<article');
+        }
+      },
+    );
+  });
+
   describe('C8: headers of the page', () => {
     it('sets a CSP with default-src none, no inline source, frame-ancestors none and a form-action without a wildcard', async () => {
       const response = await getPage('/auth/login', CLIENT_ORIGIN);
@@ -108,6 +153,22 @@ describe('sign-in and registration pages (e2e)', () => {
       expect(policy).not.toContain('unsafe-inline');
     });
 
+    it.each(['/auth/login', '/auth/register', '/auth/policy', '/auth/consent'])(
+      'serves %s with Referrer-Policy same-origin, never no-referrer',
+      async (path) => {
+        const response = await getPage(path, CLIENT_ORIGIN);
+
+        expect(response.headers['referrer-policy']).toBe('same-origin');
+      },
+    );
+
+    it('keeps Referrer-Policy same-origin on the page shown after a failed sign-in', async () => {
+      const response = await postLoginForm(api.server, { email: 'not-an-email', password: '' });
+
+      expect(response.status).toBe(422);
+      expect(response.headers['referrer-policy']).toBe('same-origin');
+    });
+
     it('is never cached and is not sniffed', async () => {
       const response = await getPage('/auth/register', CLIENT_ORIGIN);
 
@@ -122,6 +183,7 @@ describe('sign-in and registration pages (e2e)', () => {
       expect(response.headers['content-type']).toMatch(/^text\/css/);
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.text).toContain('--bg-page');
+      expect(response.text).toContain('@media (prefers-color-scheme:light)');
       expect(response.text).not.toMatch(/gradient/i);
     });
 
@@ -186,6 +248,22 @@ describe('sign-in and registration pages (e2e)', () => {
       expect(response.status).toBe(422);
     });
 
+    it('submits the forms with the Origin a browser derives from the Referrer-Policy of the page', async () => {
+      const registerPage = await getPage('/auth/register', CLIENT_ORIGIN);
+      const fields = registerFields({ email: uniqueEmail() });
+
+      const registered = await postRegisterForm(api.server, fields, {
+        origin: browserFormOrigin(registerPage.headers['referrer-policy']),
+      });
+      const loginPage = await getPage('/auth/login', CLIENT_ORIGIN);
+      const signedIn = await postLoginForm(api.server, fields, {
+        origin: browserFormOrigin(loginPage.headers['referrer-policy']),
+      });
+
+      expect(registered.status).toBe(303);
+      expect(signedIn.status).toBe(303);
+    });
+
     it('registers a new account from the page and redirects to the client', async () => {
       const response = await postRegisterForm(
         api.server,
@@ -197,6 +275,51 @@ describe('sign-in and registration pages (e2e)', () => {
 
       expect(response.status).toBe(303);
       expect(response.headers['location']).toBe(`${OTHER_CLIENT_ORIGIN}/`);
+    });
+
+    it('refuses a registration without the consent box with 400, a message and no account', async () => {
+      const fields = registerFields({
+        consent: undefined,
+        organizationName: 'Контур без согласия',
+      });
+
+      const response = await postRegisterForm(api.server, fields);
+
+      expect(response.status).toBe(400);
+      expect(pageMessage(response.text)).toBe('Нужно согласие на обработку персональных данных');
+      expect(response.headers['location']).toBeUndefined();
+      expect(refreshCookieLine(response)).toBeUndefined();
+      expect(response.text).toContain('value="Контур без согласия"');
+      expect(await api.prisma.user.count({ where: { email: fields.email } })).toBe(0);
+      expect(await api.prisma.organization.count({ where: { name: 'Контур без согласия' } })).toBe(
+        0,
+      );
+    });
+
+    it.each(['', 'yes', 'true', 'off'])(
+      'accepts only the value of the box as the consent: %j is refused',
+      async (consent) => {
+        const fields = registerFields({ consent });
+
+        const response = await postRegisterForm(api.server, fields);
+
+        expect(response.status).toBe(400);
+        expect(await api.prisma.user.count({ where: { email: fields.email } })).toBe(0);
+      },
+    );
+
+    it('stores the time of the consent with the new user', async () => {
+      const fields = registerFields();
+      const before = Date.now();
+
+      const response = await postRegisterForm(api.server, fields);
+
+      expect(response.status).toBe(303);
+      const user = await api.prisma.user.findUniqueOrThrow({ where: { email: fields.email } });
+      expect(user.consentGivenAt).not.toBeNull();
+      const givenAt = user.consentGivenAt?.getTime() ?? 0;
+      expect(givenAt).toBeGreaterThanOrEqual(before - 1_000);
+      expect(givenAt).toBeLessThanOrEqual(Date.now() + 1_000);
     });
 
     it('answers 413 for a form body over 16 KiB, before any handler runs', async () => {

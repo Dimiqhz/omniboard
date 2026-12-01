@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ConsentRequiredError } from '../../domain/errors/consent-required.error.js';
 import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
@@ -25,12 +26,16 @@ function setup() {
   return { kit, handler };
 }
 
-const register = (overrides: Partial<Record<'email' | 'password' | 'name' | 'org', string>> = {}) =>
+const register = (
+  overrides: Partial<Record<'email' | 'password' | 'name' | 'org', string>> = {},
+  hasConsent = true,
+) =>
   new RegisterUserCommand(
     overrides.email ?? ' Anna.Sokolova@Example.com ',
     overrides.password ?? PASSWORD,
     overrides.name ?? ' Анна Соколова ',
     overrides.org ?? 'Northern Loop',
+    hasConsent,
   );
 
 describe('RegisterUserHandler', () => {
@@ -53,6 +58,27 @@ describe('RegisterUserHandler', () => {
       slug: 'northern-loop-00000000',
     });
     expect(kit.accounts.memberships).toEqual([{ organizationId, userId, role: 'owner' }]);
+  });
+
+  it('records when the consent was given: the registration time', async () => {
+    const { kit, handler } = setup();
+
+    await handler.execute(register());
+
+    expect(kit.accounts.consentGivenAt.get(SequentialIdGenerator.idAt(1))).toEqual(
+      FIXED_CLOCK_START,
+    );
+  });
+
+  it('refuses a registration without the consent and stores nothing', async () => {
+    const { kit, handler } = setup();
+
+    await expect(handler.execute(register({}, false))).rejects.toBeInstanceOf(ConsentRequiredError);
+
+    expect(kit.accounts.users.size).toBe(0);
+    expect(kit.accounts.organizations.size).toBe(0);
+    expect(kit.accounts.memberships).toEqual([]);
+    expect(kit.accounts.consentGivenAt.size).toBe(0);
   });
 
   it('stores the hash of the password, never the password', async () => {

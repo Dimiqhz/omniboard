@@ -1,16 +1,3 @@
-@use '@angular/material' as mat;
-
-html {
-  @include mat.theme(
-    (
-      color: mat.$azure-palette,
-      typography: Roboto,
-      density: 0,
-    )
-  );
-}
-
-html,
-body {
-  margin: 0;
-}
+@use './styles/fonts';
+@use './styles/theme';
+@use './styles/base';

@@ -1,0 +1,12 @@
+<div class="theme-switch" role="group" aria-label="Тема оформления">
+  @for (option of options; track option.value) {
+    <button
+      mat-button
+      type="button"
+      [attr.aria-pressed]="themeService.theme() === option.value"
+      (click)="themeService.select(option.value)"
+    >
+      {{ option.label }}
+    </button>
+  }
+</div>

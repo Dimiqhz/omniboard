@@ -5,13 +5,24 @@ import type { ResourceScopeResolver } from '../../application/authorization/reso
 import type { Prisma, PrismaClient } from './generated/client.js';
 import { PRISMA_CLIENT } from './prisma-client.provider.js';
 
-/** Relation filter for the organizations that own the resource, so that one query suffices. */
-function organizationOwning(resource: ResourceRef): Prisma.OrganizationWhereInput {
+function organizationOwning(
+  principalId: string,
+  resource: ResourceRef,
+): Prisma.OrganizationWhereInput {
   switch (resource.kind) {
     case 'project':
       return { projects: { some: { id: resource.id } } };
     case 'board':
       return { projects: { some: { boards: { some: { id: resource.id, archivedAt: null } } } } };
+    case 'channel':
+      return {
+        chatChannels: {
+          some: {
+            id: resource.id,
+            OR: [{ kind: 'project' }, { members: { some: { userId: principalId } } }],
+          },
+        },
+      };
   }
 }
 
@@ -21,7 +32,7 @@ export class PrismaResourceScopeResolver implements ResourceScopeResolver {
 
   async findMemberRole(principalId: string, resource: ResourceRef): Promise<MembershipRole | null> {
     const membership = await this.client.membership.findFirst({
-      where: { userId: principalId, organization: organizationOwning(resource) },
+      where: { userId: principalId, organization: organizationOwning(principalId, resource) },
       select: { role: true },
     });
     return membership?.role ?? null;

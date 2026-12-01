@@ -1,0 +1,15 @@
+.ob-page-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-8);
+  padding: var(--ob-space-24) var(--ob-space-32);
+}
+
+.ob-page-placeholder__title {
+  font: var(--ob-font-title);
+}
+
+.ob-page-placeholder__text {
+  max-width: 64ch;
+  color: var(--ob-color-text-muted);
+}

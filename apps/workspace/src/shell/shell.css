@@ -1,0 +1,98 @@
+.ob-shell {
+  display: grid;
+  grid-template-columns: var(--ob-size-sidebar) minmax(0, 1fr);
+  height: 100%;
+}
+
+.ob-shell__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-24);
+  min-height: 0;
+  padding: var(--ob-space-20) var(--ob-space-12) var(--ob-space-16);
+  border-right: 1px solid var(--ob-color-border-default);
+  background: var(--ob-color-bg-sunken);
+}
+
+.ob-shell__brand {
+  padding: 0 var(--ob-space-8);
+}
+
+.ob-shell__logo {
+  font: var(--ob-font-logo);
+  letter-spacing: -0.02em;
+}
+
+.ob-shell__account {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-12);
+  margin-top: auto;
+  padding: 0 var(--ob-space-8);
+  min-width: 0;
+}
+
+.ob-shell__account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ob-shell__account-name,
+.ob-shell__account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ob-shell__account-name {
+  font: var(--ob-font-body-strong);
+}
+
+.ob-shell__account-email {
+  font: var(--ob-font-caption);
+  color: var(--ob-color-text-muted);
+}
+
+.ob-shell__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ob-shell__header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ob-space-16);
+  padding: var(--ob-space-12) var(--ob-space-24);
+  border-bottom: 1px solid var(--ob-color-border-default);
+}
+
+.ob-shell__main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+@media (max-width: 48em) {
+  .ob-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ob-shell__side {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ob-space-12);
+    padding: var(--ob-space-8) var(--ob-space-12);
+    border-right: 0;
+    border-bottom: 1px solid var(--ob-color-border-default);
+  }
+
+  .ob-shell__account {
+    display: none;
+  }
+}

@@ -1,0 +1,7 @@
+<button mat-button type="button" [matMenuTriggerFor]="portals" aria-label="Переключить портал">
+  Администрирование
+</button>
+<mat-menu #portals="matMenu" xPosition="before">
+  <a mat-menu-item [href]="workspaceOrigin">Рабочее пространство</a>
+  <a mat-menu-item routerLink="/" aria-current="page">Администрирование</a>
+</mat-menu>

@@ -1,30 +1,18 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { SessionService } from './auth/session.service';
+import { ShellComponent } from './shell/shell.component';
 
+/**
+ * Admits only users with a session and an organization: checks sign-in and membership, and shows
+ * errors with retry.
+ */
 @Component({
   selector: 'app-root',
-  imports: [MatToolbarModule, MatButtonModule],
+  imports: [MatButtonModule, ShellComponent],
   templateUrl: './app.component.html',
-  styles: `
-    .app-title {
-      font-size: 1.125rem;
-      font-weight: 500;
-    }
-    .toolbar-spacer {
-      flex: 1 1 auto;
-    }
-    .user-email {
-      margin-left: 0.5rem;
-      opacity: 0.7;
-    }
-  `,
+  styleUrl: './app.component.scss',
 })
 export class AppComponent {
   protected readonly session = inject(SessionService);
-
-  constructor() {
-    void this.session.load();
-  }
 }

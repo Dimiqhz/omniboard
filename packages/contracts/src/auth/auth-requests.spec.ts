@@ -12,6 +12,7 @@ const validRegister = {
   password: 'correct horse battery',
   displayName: 'Анна Соколова',
   organizationName: 'Северный контур',
+  consentAccepted: true,
 };
 
 function omitKey(source: object, key: string): Record<string, unknown> {
@@ -19,6 +20,24 @@ function omitKey(source: object, key: string): Record<string, unknown> {
 }
 
 describe('registerRequestSchema', () => {
+  it('refuses a request without the consent or with it declined', () => {
+    expect(registerRequestSchema.safeParse(omitKey(validRegister, 'consentAccepted')).success).toBe(
+      false,
+    );
+    expect(
+      registerRequestSchema.safeParse({ ...validRegister, consentAccepted: false }).success,
+    ).toBe(false);
+  });
+
+  it.each(['on', 'true', 1, null])(
+    'refuses %j as the consent: only the boolean true counts',
+    (value) => {
+      expect(
+        registerRequestSchema.safeParse({ ...validRegister, consentAccepted: value }).success,
+      ).toBe(false);
+    },
+  );
+
   it('accepts a valid request', () => {
     expect(registerRequestSchema.parse(validRegister)).toEqual(validRegister);
   });

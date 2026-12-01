@@ -61,7 +61,8 @@
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
             "buildTarget": "::development",
-            "runnerConfig": false
+            "runnerConfig": false,
+            "reporters": ["verbose"]
           }
         }
       }

@@ -23,9 +23,6 @@ function columnsOfBoard(store: InMemoryKanbanStore, boardId: string): Column[] {
     .sort((first, second) => compareRanks(first.rank, second.rank));
 }
 
-/**
- * Mirrors the unique `(column_id, rank)` index; a clash is treated as a conflict from a lost race.
- */
 function assertRankFree(store: InMemoryKanbanStore, card: Card): void {
   const clash = cardsInColumn(store, card.columnId).some(
     (other) => other.id !== card.id && other.rank === card.rank,
@@ -127,8 +124,13 @@ function cardRepository(store: InMemoryKanbanStore): CardRepository {
       Promise.resolve(cardsInColumn(store, columnId).at(-1)?.rank ?? null),
     insert: (card) => {
       assertRankFree(store, card);
-      store.cards.set(card.id, card);
-      return Promise.resolve();
+      const projectId = store.boards.get(card.boardId)?.projectId;
+      const stored =
+        projectId === undefined
+          ? card
+          : card.withKey(store.nextCardNumber(projectId), store.projectKeyOf(projectId));
+      store.cards.set(stored.id, stored);
+      return Promise.resolve(stored);
     },
     update: (card, expectedVersion) => {
       if (store.cards.get(card.id)?.version !== expectedVersion) {

@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { AppComponent } from './app.component';
+import { appConfig } from './app.config';
 import { API_ORIGIN } from './auth/api-origin.token';
 import { BROWSER_LOCATION } from './auth/browser-location';
 
@@ -26,9 +28,8 @@ describe('AppComponent', () => {
   beforeEach(() => {
     assign.mockReset();
     TestBed.configureTestingModule({
-      imports: [AppComponent],
       providers: [
-        provideHttpClient(),
+        ...appConfig.providers,
         provideHttpClientTesting(),
         { provide: API_ORIGIN, useValue: API },
         { provide: BROWSER_LOCATION, useValue: { href: () => CLIENT_HREF, assign } },
@@ -42,39 +43,43 @@ describe('AppComponent', () => {
   });
 
   async function settle(fixture: ReturnType<typeof TestBed.createComponent<AppComponent>>) {
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('показывает заголовок в mat-toolbar и «Проверяем вход…», пока ответа нет', async () => {
+  it('проверка входа стартует при запуске приложения: POST /auth/refresh с cookie', () => {
+    const request = http.expectOne(REFRESH_URL);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(session);
+  });
+
+  it('пока ответа нет, показывает «Проверяем вход…» и заголовок для экранного диктора', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     const element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
-    expect(element.querySelector('mat-toolbar h1')?.textContent).toBe(
-      'OmniBoard — администрирование',
-    );
+    expect(element.querySelector('main h1')?.textContent).toBe('OmniBoard — администрирование');
     expect(element.querySelector('main [role="status"]')?.textContent).toContain('Проверяем вход');
+    expect(element.querySelector('app-shell')).toBeNull();
     http.expectOne(REFRESH_URL).flush(session);
     await settle(fixture);
   });
 
-  it('при 200 показывает имя и email пользователя и примечание под панелью', async () => {
+  it('при 200 показывает каркас с именем и email пользователя и первый раздел', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-
-    const request = http.expectOne(REFRESH_URL);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.withCredentials).toBe(true);
-    request.flush(session);
+    http.expectOne(REFRESH_URL).flush(session);
+    await TestBed.inject(Router).navigateByUrl('/');
     const element = await settle(fixture);
 
-    expect(element.querySelector('mat-toolbar .user-name')?.textContent).toBe('Анна Соколова');
-    expect(element.querySelector('mat-toolbar .user-email')?.textContent).toBe(
-      'anna.sokolova@example.com',
-    );
-    expect(element.querySelector('main p')?.textContent).toContain('Пользователи, роли');
+    expect(element.querySelector('app-shell nav')).not.toBeNull();
+    expect(element.querySelector('.user-name')?.textContent).toBe('Анна Соколова');
+    expect(element.querySelector('.user-email')?.textContent).toBe('anna.sokolova@example.com');
+    expect(element.querySelector('main h1')?.textContent).toBe('Пользователи');
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -92,7 +97,7 @@ describe('AppComponent', () => {
     expect(element.querySelector('main [role="status"]')?.textContent).toContain(
       'Переходим на страницу входа',
     );
-    expect(element.querySelector('.user-name')).toBeNull();
+    expect(element.querySelector('app-shell')).toBeNull();
   });
 
   it('при сбое сервера показывает ошибку без перехода и повторяет запрос по кнопке', async () => {

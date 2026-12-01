@@ -2,13 +2,14 @@ import { Logger } from '@nestjs/common';
 import type { IntentAck, RealtimeErrorCode } from '@omniboard/contracts';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { InvalidChatPayloadError } from '../../domain/errors/invalid-chat-payload.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
+import { RateLimitedError } from '../../domain/errors/rate-limited.error.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
 import { WipLimitExceededError } from '../../domain/errors/wip-limit-exceeded.error.js';
 
-/** Fixed error texts: an exception message may carry user input, so it never reaches a client. */
 const ERROR_MESSAGES: Readonly<Record<RealtimeErrorCode, string>> = {
   unauthorized: 'Сессия истекла, войдите снова',
   forbidden: 'Недостаточно прав',
@@ -29,12 +30,10 @@ const DOMAIN_ERROR_CODES: readonly (readonly [ErrorClass, RealtimeErrorCode])[] 
   [ColumnNotEmptyError, 'conflict'],
   [LimitExceededError, 'conflict'],
   [InvalidPositionError, 'invalid_payload'],
+  [InvalidChatPayloadError, 'invalid_payload'],
+  [RateLimitedError, 'rate_limited'],
 ];
 
-/**
- * Code for unexpected failures, for which the contract has none: `conflict` makes the client roll
- * back its optimistic change and reread the board.
- */
 const UNEXPECTED_ERROR_CODE: RealtimeErrorCode = 'conflict';
 
 const logger = new Logger('RealtimeIntents');

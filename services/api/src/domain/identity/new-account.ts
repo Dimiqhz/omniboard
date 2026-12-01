@@ -1,3 +1,4 @@
+import { ConsentRequiredError } from '../errors/consent-required.error.js';
 import { normalizeName } from '../name/normalize-name.js';
 import { parseEmail } from './email-address.js';
 import { buildOrganizationSlug } from './organization-slug.js';
@@ -15,6 +16,8 @@ export interface NewAccountInput {
   readonly displayName: string;
   readonly organizationName: string;
   readonly passwordHash: string;
+  /** Whether the person consented to personal data processing; required for registration. */
+  readonly hasConsent: boolean;
   readonly now: Date;
 }
 
@@ -30,6 +33,7 @@ export interface NewAccount {
     readonly displayName: string;
     readonly passwordHash: string;
     readonly createdAt: Date;
+    readonly consentGivenAt: Date;
   };
   readonly ownerRole: 'owner';
 }
@@ -39,6 +43,7 @@ export interface NewAccount {
  * or `ConsentRequiredError` when consent was not given.
  */
 export function createNewAccount(input: NewAccountInput): NewAccount {
+  if (!input.hasConsent) throw new ConsentRequiredError('Consent to data processing is required.');
   const organizationName = normalizeName(
     input.organizationName,
     ORGANIZATION_NAME_MAX_LENGTH,
@@ -57,6 +62,7 @@ export function createNewAccount(input: NewAccountInput): NewAccount {
       displayName: normalizeName(input.displayName, DISPLAY_NAME_MAX_LENGTH, 'Display name'),
       passwordHash: input.passwordHash,
       createdAt: input.now,
+      consentGivenAt: input.now,
     },
     ownerRole: 'owner',
   };
