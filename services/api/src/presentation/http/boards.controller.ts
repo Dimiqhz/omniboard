@@ -45,11 +45,16 @@ export class BoardsController {
   ) {}
 
   @Post('projects/:projectId/boards')
-  @RequirePermission('board:manage')
+  @RequirePermission('board:create')
   @ApiOperation({ summary: 'Создать доску в проекте' })
   @ApiJsonBody(createBoardRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, boardSchema)
-  @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND, HttpStatus.PAYLOAD_TOO_LARGE)
+  @ApiErrors(
+    HttpStatus.BAD_REQUEST,
+    HttpStatus.NOT_FOUND,
+    HttpStatus.CONFLICT,
+    HttpStatus.PAYLOAD_TOO_LARGE,
+  )
   createBoard(
     @Param('projectId', uuidPipe) projectId: string,
     @Body(new ZodValidationPipe(createBoardRequestSchema)) body: CreateBoardRequest,
@@ -60,7 +65,7 @@ export class BoardsController {
   }
 
   @Get('boards/:boardId')
-  @RequirePermission('board:read')
+  @RequirePermission('board:view')
   @ApiOperation({ summary: 'Получить доску с колонками и карточками' })
   @ApiJsonResult(HttpStatus.OK, boardViewSchema)
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND)
@@ -69,7 +74,7 @@ export class BoardsController {
   }
 
   @Patch('boards/:boardId')
-  @RequirePermission('board:manage')
+  @RequirePermission('board:update')
   @ApiOperation({ summary: 'Переименовать доску' })
   @ApiJsonBody(updateBoardRequestSchema)
   @ApiJsonResult(HttpStatus.OK, boardSchema)
@@ -84,7 +89,7 @@ export class BoardsController {
   }
 
   @Delete('boards/:boardId')
-  @RequirePermission('board:manage')
+  @RequirePermission('board:delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать доску' })
   @ApiNoContentResponse({ description: 'Доска заархивирована' })

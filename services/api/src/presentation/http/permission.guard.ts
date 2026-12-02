@@ -9,6 +9,7 @@ import { REQUIRED_PERMISSION_KEY } from './require-permission.decorator.js';
 import { ValidationFailedException } from './validation-failed.exception.js';
 
 const RESOURCE_PARAMS = [
+  ['organizationId', 'organization'],
   ['projectId', 'project'],
   ['boardId', 'board'],
   ['channelId', 'channel'],
@@ -23,7 +24,7 @@ const uuidSchema = z.uuid();
 export class PermissionRouteConfigurationError extends Error {
   constructor(routeName: string) {
     super(
-      `Route ${routeName} requires a permission but has no single projectId, boardId or channelId parameter.`,
+      `Route ${routeName} requires a permission but has no single organizationId, projectId, boardId or channelId parameter.`,
     );
     this.name = 'PermissionRouteConfigurationError';
   }

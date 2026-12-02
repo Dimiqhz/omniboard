@@ -1,0 +1,15 @@
+.summary {
+  margin: 0 0 var(--ob-space-16);
+  color: var(--ob-color-text-muted);
+}
+
+.fields {
+  display: grid;
+  gap: var(--ob-space-8);
+  min-width: 20rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--ob-color-status-danger);
+}

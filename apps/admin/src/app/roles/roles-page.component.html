@@ -1,0 +1,56 @@
+<div class="layout">
+  <aside class="list" aria-label="Роли">
+    <h1>Роли</h1>
+    <ul>
+      @for (view of systemViews; track view.key) {
+        <li>
+          <button
+            type="button"
+            class="item"
+            [class.is-selected]="view.key === selectedKey()"
+            [attr.aria-current]="view.key === selectedKey() ? 'true' : null"
+            (click)="select(view.key)"
+          >
+            <span>{{ view.name }}</span>
+            <span class="tag">системная</span>
+          </button>
+        </li>
+      }
+    </ul>
+    <h2>Пользовательские</h2>
+    @if (status() === 'failed') {
+      <p class="error" role="alert">{{ loadErrorMessage() }}</p>
+    } @else if (customViews().length === 0 && status() === 'loaded') {
+      <p class="empty">Пока нет ни одной роли.</p>
+    }
+    <ul>
+      @for (view of customViews(); track view.key) {
+        <li>
+          <button
+            type="button"
+            class="item"
+            [class.is-selected]="view.key === selectedKey()"
+            [attr.aria-current]="view.key === selectedKey() ? 'true' : null"
+            (click)="select(view.key)"
+          >
+            <span>{{ view.name }}</span>
+            <span class="count">{{ view.memberCount }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    <button mat-stroked-button type="button" (click)="startNewRole()">Новая роль</button>
+  </aside>
+
+  <section class="editor">
+    @if (saveErrorMessage(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+    <app-role-editor
+      [role]="selected()"
+      (saved)="save($event)"
+      (removed)="remove($event)"
+      (cancelled)="select(selectedKey())"
+    />
+  </section>
+</div>

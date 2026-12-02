@@ -9,6 +9,11 @@ import { PrismaBoardRepository } from './prisma-board-repository.js';
 import { PrismaCardEventRepository } from './prisma-card-event-repository.js';
 import { PrismaCardRepository } from './prisma-card-repository.js';
 import { PrismaColumnRepository } from './prisma-column-repository.js';
+import { PrismaProjectRepository } from './prisma-project-repository.js';
+import {
+  PrismaPlanUsageReader,
+  PrismaProjectOrganizations,
+} from './prisma-billing-repositories.js';
 import { translatePrismaError } from './prisma-error.js';
 
 const TRANSACTION_MAX_WAIT_MS = 2_000;
@@ -23,6 +28,9 @@ export class PrismaKanbanUnitOfWork implements KanbanUnitOfWork {
       return await this.client.$transaction(
         (tx) =>
           work({
+            organizations: new PrismaProjectOrganizations(tx),
+            usage: new PrismaPlanUsageReader(tx),
+            projects: new PrismaProjectRepository(tx),
             boards: new PrismaBoardRepository(tx),
             columns: new PrismaColumnRepository(tx),
             cards: new PrismaCardRepository(tx),

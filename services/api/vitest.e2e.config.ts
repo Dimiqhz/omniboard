@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: { alias: { '@omniboard/contracts': contractsSource } },
   test: {
     include: ['test/**/*.e2e.spec.ts'],
-    testTimeout: 45_000,
+    testTimeout: 15_000,
     hookTimeout: 30_000,
   },
   plugins: [

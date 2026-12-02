@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { apiErrorBodySchema } from '@omniboard/contracts';
 import { describe, expect, it } from 'vitest';
+import { AlreadyMemberError } from '../../domain/errors/already-member.error.js';
+import { CiProviderUnavailableError } from '../../domain/errors/ci-provider-unavailable.error.js';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import type { DomainError } from '../../domain/errors/domain-error.js';
 import { ConsentRequiredError } from '../../domain/errors/consent-required.error.js';
@@ -14,16 +16,30 @@ import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
 import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
+import { InvalidProjectKeyError } from '../../domain/errors/invalid-project-key.error.js';
+import { OrganizationRequiredError } from '../../domain/errors/organization-required.error.js';
+import { ProjectKeyTakenError } from '../../domain/errors/project-key-taken.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
 import { InvalidPasswordError } from '../../domain/errors/invalid-password.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
+import { InvalidRoleAssignmentError } from '../../domain/errors/invalid-role-assignment.error.js';
 import { InvalidSessionError } from '../../domain/errors/invalid-session.error.js';
 import { InvalidWipLimitError } from '../../domain/errors/invalid-wip-limit.error.js';
+import { InvitationInvalidError } from '../../domain/errors/invitation-invalid.error.js';
+import { LastOwnerRequiredError } from '../../domain/errors/last-owner-required.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
+import { InvalidPlanChangeError } from '../../domain/errors/invalid-plan-change.error.js';
+import { PlanDowngradeBlockedError } from '../../domain/errors/plan-downgrade-blocked.error.js';
+import { AnalyticsRangeTooLargeError } from '../../domain/errors/analytics-range-too-large.error.js';
+import { PlanLimitExceededError } from '../../domain/errors/plan-limit-exceeded.error.js';
+import { PermissionDependencyError } from '../../domain/errors/permission-dependency.error.js';
 import { RateLimitedError } from '../../domain/errors/rate-limited.error.js';
 import { RefreshReuseDetectedError } from '../../domain/errors/refresh-reuse-detected.error.js';
+import { RoleInUseError } from '../../domain/errors/role-in-use.error.js';
+import { RoleNameTakenError } from '../../domain/errors/role-name-taken.error.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
+import { WebhookSignatureInvalidError } from '../../domain/errors/webhook-signature-invalid.error.js';
 import { WipLimitExceededError } from '../../domain/errors/wip-limit-exceeded.error.js';
 import {
   CORRELATION_ID_HEADER,
@@ -70,6 +86,14 @@ const domainCases: readonly (readonly [string, DomainError, number, string])[] =
   ['LimitExceededError', new LimitExceededError(SENSITIVE_TEXT), 409, 'LIMIT_EXCEEDED'],
   ['InvalidPositionError', new InvalidPositionError(SENSITIVE_TEXT), 422, 'INVALID_POSITION'],
   ['InvalidNameError', new InvalidNameError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+  ['InvalidProjectKeyError', new InvalidProjectKeyError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+  [
+    'OrganizationRequiredError',
+    new OrganizationRequiredError(SENSITIVE_TEXT),
+    400,
+    'VALIDATION_FAILED',
+  ],
+  ['ProjectKeyTakenError', new ProjectKeyTakenError(SENSITIVE_TEXT), 409, 'PROJECT_KEY_TAKEN'],
   ['InvalidWipLimitError', new InvalidWipLimitError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
   ['InvalidEmailError', new InvalidEmailError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
   ['InvalidPasswordError', new InvalidPasswordError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
@@ -94,6 +118,31 @@ const authCases: readonly (readonly [string, DomainError, number, string])[] = [
   ['ForbiddenError', new ForbiddenError(SENSITIVE_TEXT), 403, 'FORBIDDEN'],
 ];
 
+const accessCases: readonly (readonly [string, DomainError, number, string])[] = [
+  [
+    'LastOwnerRequiredError',
+    new LastOwnerRequiredError(SENSITIVE_TEXT),
+    409,
+    'LAST_OWNER_REQUIRED',
+  ],
+  ['RoleNameTakenError', new RoleNameTakenError(SENSITIVE_TEXT), 409, 'ROLE_NAME_TAKEN'],
+  ['RoleInUseError', new RoleInUseError(SENSITIVE_TEXT), 409, 'ROLE_IN_USE'],
+  ['AlreadyMemberError', new AlreadyMemberError(SENSITIVE_TEXT), 409, 'ALREADY_MEMBER'],
+  [
+    'PermissionDependencyError',
+    new PermissionDependencyError(SENSITIVE_TEXT),
+    400,
+    'PERMISSION_DEPENDENCY',
+  ],
+  ['InvitationInvalidError', new InvitationInvalidError(SENSITIVE_TEXT), 410, 'INVITATION_INVALID'],
+  [
+    'InvalidRoleAssignmentError',
+    new InvalidRoleAssignmentError(SENSITIVE_TEXT),
+    422,
+    'VALIDATION_FAILED',
+  ],
+];
+
 describe('DomainErrorFilter', () => {
   it.each(domainCases)('maps %s to status %i with code %s', (_name, error, status, code) => {
     const { captured, logged } = run(error);
@@ -111,6 +160,24 @@ describe('DomainErrorFilter', () => {
     expect(captured.body).toEqual({ error: { code, message: expect.any(String) as string } });
     expect(JSON.stringify(captured.body)).not.toContain('secret-token');
     expect(logged).toEqual([]);
+  });
+
+  it.each(accessCases)('maps %s to status %i with code %s', (_name, error, status, code) => {
+    const { captured } = run(error);
+
+    expect(captured.status).toBe(status);
+    expect(
+      apiErrorBodySchema.safeParse(captured.body).success || code === 'VALIDATION_FAILED',
+    ).toBe(true);
+    expect((captured.body as { error: { code: string } }).error.code).toBe(code);
+    expect(JSON.stringify(captured.body)).not.toContain(SENSITIVE_TEXT);
+  });
+
+  it('answers every refusal of an invitation with the same body', () => {
+    const first = run(new InvitationInvalidError('expired')).captured.body;
+    const second = run(new InvitationInvalidError('wrong email')).captured.body;
+
+    expect(first).toEqual(second);
   });
 
   it('answers 429 RATE_LIMITED with Retry-After from the error and no internal text', () => {
@@ -229,5 +296,127 @@ describe('DomainErrorFilter', () => {
     expect(captured.status).toBeUndefined();
     expect(captured.body).toBeUndefined();
     expect(logged).toEqual([]);
+  });
+});
+
+describe('plan refusals', () => {
+  it('answers a board limit with 409, the plan and the limit in the text and in details', () => {
+    const { captured } = run(new PlanLimitExceededError('boards', 3, 'free'));
+
+    expect(captured.status).toBe(409);
+    expect(captured.body).toEqual({
+      error: {
+        code: 'PLAN_LIMIT_EXCEEDED',
+        message: 'Тариф Free: не больше 3 досок. Смените тариф в разделе «Биллинг».',
+        details: { resource: 'boards', limit: 3, plan: 'free' },
+      },
+    });
+    expect(apiErrorBodySchema.safeParse(captured.body).success).toBe(true);
+  });
+
+  it('answers a seat limit with advice to change the seats as well', () => {
+    const { captured } = run(new PlanLimitExceededError('seats', 10, 'team'));
+
+    expect(captured.body).toMatchObject({
+      error: {
+        code: 'PLAN_LIMIT_EXCEEDED',
+        message: 'Тариф Team: не больше 10 мест. Смените тариф или число мест в разделе «Биллинг».',
+        details: { resource: 'seats', limit: 10, plan: 'team' },
+      },
+    });
+  });
+
+  it.each([
+    [1, 'доски'],
+    [2, 'досок'],
+    [5, 'досок'],
+    [11, 'досок'],
+    [21, 'доски'],
+    [111, 'досок'],
+  ])('puts the noun after "не больше %i" in the right form: %s', (limit, noun) => {
+    const { captured } = run(new PlanLimitExceededError('boards', limit, 'team'));
+
+    expect(apiErrorBodySchema.parse(captured.body).error.message).toContain(
+      `не больше ${String(limit)} ${noun}.`,
+    );
+  });
+
+  it('answers a blocked downgrade with 409 and what to remove, per resource', () => {
+    const violations = [
+      { resource: 'boards' as const, limit: 3, used: 5 },
+      { resource: 'seats' as const, limit: 5, used: 9 },
+    ];
+
+    const { captured } = run(new PlanDowngradeBlockedError('free', violations));
+
+    expect(captured.status).toBe(409);
+    expect(captured.body).toEqual({
+      error: {
+        code: 'PLAN_DOWNGRADE_BLOCKED',
+        message:
+          'Нельзя применить тариф Free. Уберите: досок — 2 (сейчас 5, лимит 3); мест — 4 (сейчас 9, лимит 5). Архивируйте доски, удалите участников или отзовите приглашения.',
+        details: { plan: 'free', violations },
+      },
+    });
+    expect(apiErrorBodySchema.safeParse(captured.body).success).toBe(true);
+  });
+
+  it('answers a request that changes nothing with 422 and no details', () => {
+    const { captured } = run(new InvalidPlanChangeError(SENSITIVE_TEXT));
+
+    expect(captured.status).toBe(422);
+    expect(JSON.stringify(captured.body)).not.toContain(SENSITIVE_TEXT);
+    expect(captured.body).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    expect(captured.body).not.toHaveProperty('error.details');
+  });
+
+  it('leaves out details for every other error', () => {
+    const { captured } = run(new NotFoundError('x'));
+
+    expect(captured.body).not.toHaveProperty('error.details');
+  });
+});
+
+describe('analytics refusal', () => {
+  it('answers a period with too many events with 422 and a fixed text, without the limit in it', () => {
+    const { captured } = run(new AnalyticsRangeTooLargeError(50_000));
+
+    expect(captured.status).toBe(422);
+    expect(captured.body).toEqual({
+      error: {
+        code: 'ANALYTICS_RANGE_TOO_LARGE',
+        message: 'За выбранный период слишком много событий: сократите период или выберите команду',
+      },
+    });
+    expect(apiErrorBodySchema.safeParse(captured.body).success).toBe(true);
+  });
+});
+
+describe('CI refusals', () => {
+  it('answers a failing provider with 502 and a fixed text that carries neither the provider text nor a token', () => {
+    const { captured } = run(new CiProviderUnavailableError(`provider said: ${SENSITIVE_TEXT}`));
+
+    expect(captured.status).toBe(502);
+    expect(captured.body).toEqual({
+      error: {
+        code: 'CI_PROVIDER_UNAVAILABLE',
+        message: 'Провайдер CI сейчас недоступен, повторите позже',
+      },
+    });
+    expect(JSON.stringify(captured.body)).not.toContain(SENSITIVE_TEXT);
+    expect(apiErrorBodySchema.safeParse(captured.body).success).toBe(true);
+  });
+
+  it('answers a bad webhook signature with 401 and a fixed text', () => {
+    const { captured } = run(new WebhookSignatureInvalidError(SENSITIVE_TEXT));
+
+    expect(captured.status).toBe(401);
+    expect(captured.body).toEqual({
+      error: {
+        code: 'WEBHOOK_SIGNATURE_INVALID',
+        message: 'Подпись вебхука недействительна',
+      },
+    });
+    expect(apiErrorBodySchema.safeParse(captured.body).success).toBe(true);
   });
 });

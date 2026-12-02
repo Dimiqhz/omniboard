@@ -1,0 +1,72 @@
+:host {
+  display: block;
+  padding: var(--ob-space-24) var(--ob-space-32);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 16.25rem minmax(0, 1fr);
+  gap: var(--ob-space-32);
+}
+
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--ob-space-8);
+
+  h1 {
+    margin: 0;
+    font: var(--ob-font-title);
+  }
+
+  h2 {
+    margin: var(--ob-space-12) 0 0;
+    color: var(--ob-color-text-muted);
+    font: var(--ob-font-heading-small);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border: 0;
+  border-radius: var(--ob-radius-2);
+  background: transparent;
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-body);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ob-color-bg-hover);
+  }
+
+  &.is-selected {
+    background: var(--ob-color-bg-selected);
+  }
+}
+
+.tag,
+.count {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.empty {
+  margin: 0;
+  color: var(--ob-color-text-muted);
+}
+
+.error {
+  margin: 0 0 var(--ob-space-12);
+  color: var(--ob-color-status-danger);
+}

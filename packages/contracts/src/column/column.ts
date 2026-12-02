@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const COLUMN_NAME_MAX_LENGTH = 60;
 export const WIP_LIMIT_MIN = 1;

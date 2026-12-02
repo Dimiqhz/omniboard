@@ -55,6 +55,12 @@ export {
   type ProjectMembersResponse,
 } from './project/project-member.js';
 export {
+  PROJECT_KEY_PATTERN,
+  createProjectRequestSchema,
+  newProjectKeySchema,
+  type CreateProjectRequest,
+} from './project/create-project-request.js';
+export {
   PROJECT_BOARDS_MAX,
   PROJECT_KEY_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -83,13 +89,92 @@ export {
 export { cardEventsPageSchema, type CardEventsPage } from './card-event/card-events-page.js';
 export {
   API_ERROR_CODES,
+  PLAN_LIMIT_RESOURCES,
   apiErrorBodySchema,
   apiErrorCodeSchema,
+  planDowngradeDetailsSchema,
+  planLimitDetailsSchema,
   type ApiErrorBody,
   type ApiErrorCode,
+  type PlanDowngradeDetails,
+  type PlanLimitDetails,
 } from './api-error/api-error-body.js';
-export { PERMISSIONS, permissionSchema, type Permission } from './rbac/permission.js';
+export {
+  PERMISSION_ACTIONS,
+  PERMISSION_SECTIONS,
+  PERMISSIONS,
+  actionOf,
+  permissionActionSchema,
+  permissionSchema,
+  permissionSectionSchema,
+  sectionOf,
+  type Permission,
+  type PermissionAction,
+  type PermissionSection,
+} from './rbac/permission.js';
+export {
+  PERMISSION_DEPENDENCIES,
+  permissionSetSchema,
+  validatePermissionSet,
+  type PermissionDependencyViolation,
+  type PermissionSetValidation,
+} from './rbac/permission-dependencies.js';
 export { ROLE_PERMISSIONS, hasPermission } from './rbac/role-permissions.js';
+export {
+  ROLE_NAME_MAX_LENGTH,
+  roleListSchema,
+  roleNameSchema,
+  roleSchema,
+  type Role,
+  type RoleList,
+} from './roles/role.js';
+export {
+  createRoleRequestSchema,
+  roleNameAvailabilitySchema,
+  roleNameAvailableQuerySchema,
+  updateRoleRequestSchema,
+  type CreateRoleRequest,
+  type RoleNameAvailability,
+  type RoleNameAvailableQuery,
+  type UpdateRoleRequest,
+} from './roles/role-requests.js';
+export { memberSchema, type Member } from './members/member.js';
+export {
+  MEMBER_LIST_DEFAULT_LIMIT,
+  MEMBER_LIST_MAX_LIMIT,
+  MEMBER_LIST_MAX_PAGE,
+  MEMBER_SEARCH_MAX_LENGTH,
+  MEMBER_SORT_FIELDS,
+  SORT_ORDERS,
+  memberListQuerySchema,
+  type MemberListQuery,
+  type MemberSortField,
+  type SortOrder,
+} from './members/member-list-query.js';
+export { memberPageSchema, type MemberPage } from './members/member-page.js';
+export {
+  updateMemberRequestSchema,
+  type UpdateMemberRequest,
+} from './members/update-member-request.js';
+export {
+  INVITATION_TOKEN_LENGTH,
+  createdInvitationSchema,
+  invitationListSchema,
+  invitationSchema,
+  invitationTokenSchema,
+  type CreatedInvitation,
+  type Invitation,
+  type InvitationList,
+} from './invitations/invitation.js';
+export {
+  acceptInvitationRequestSchema,
+  acceptedInvitationSchema,
+  createInvitationRequestSchema,
+  invitationRoleSchema,
+  type AcceptInvitationRequest,
+  type AcceptedInvitation,
+  type CreateInvitationRequest,
+} from './invitations/invitation-requests.js';
 export {
   DISPLAY_NAME_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
@@ -98,6 +183,13 @@ export {
   emailSchema,
   type CurrentUser,
 } from './auth/current-user.js';
+export {
+  MEMBERSHIPS_MAX_COUNT,
+  currentUserProfileSchema,
+  membershipSummarySchema,
+  type CurrentUserProfile,
+  type MembershipSummary,
+} from './auth/current-user-profile.js';
 export {
   ORGANIZATION_NAME_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
@@ -191,3 +283,70 @@ export {
   type MarkChannelReadRequest,
   type MarkChannelReadResponse,
 } from './chat/mark-channel-read.js';
+export { BILLING_PLANS, billingPlanSchema, type BillingPlan } from './billing/billing-plan.js';
+export { planOfferSchema, type PlanOffer } from './billing/plan-offer.js';
+export { billingOverviewSchema, type BillingOverview } from './billing/billing-overview.js';
+export {
+  BILLING_SEATS_REQUEST_MAX,
+  planChangeRequestSchema,
+  planQuoteQuerySchema,
+  type PlanChangeRequest,
+  type PlanQuoteQuery,
+} from './billing/plan-change-request.js';
+export { planQuoteSchema, type PlanQuote } from './billing/plan-quote.js';
+export { INVOICE_STATUSES, invoiceSchema, type Invoice } from './billing/invoice.js';
+export {
+  INVOICE_LIST_DEFAULT_LIMIT,
+  INVOICE_LIST_MAX_LIMIT,
+  INVOICE_LIST_MAX_PAGE,
+  invoiceListQuerySchema,
+  type InvoiceListQuery,
+} from './billing/invoice-list-query.js';
+export { invoicePageSchema, type InvoicePage } from './billing/invoice-page.js';
+export { planChangeResultSchema, type PlanChangeResult } from './billing/plan-change-result.js';
+export {
+  ANALYTICS_MAX_RANGE_DAYS,
+  analyticsFlowQuerySchema,
+  type AnalyticsFlowQuery,
+} from './analytics/flow-query.js';
+export {
+  durationStatsSchema,
+  flowColumnSchema,
+  flowReportSchema,
+  type DurationStats,
+  type FlowColumn,
+  type FlowReport,
+} from './analytics/flow-report.js';
+export {
+  CI_PROVIDERS,
+  CI_REPOSITORY_MAX_SEGMENT_LENGTH,
+  GITLAB_REPOSITORY_MAX_SEGMENTS,
+  ciProviderSchema,
+  isValidCiRepository,
+  type CiProvider,
+} from './ci/ci-repository.js';
+export {
+  ciConnectionSchema,
+  putCiConnectionRequestSchema,
+  type CiConnection,
+  type PutCiConnectionRequest,
+} from './ci/ci-connection.js';
+export {
+  PIPELINE_CARD_KEYS_MAX_COUNT,
+  PIPELINE_COMMIT_MESSAGE_MAX_LENGTH,
+  PIPELINE_RUNS_MAX_COUNT,
+  PIPELINE_STATUSES,
+  pipelineRunCardSchema,
+  pipelineRunSchema,
+  pipelineStatusSchema,
+  type PipelineRun,
+  type PipelineRunCard,
+  type PipelineStatus,
+} from './ci/pipeline-run.js';
+export {
+  PIPELINE_SOURCES,
+  pipelineSourceSchema,
+  pipelinesResponseSchema,
+  type PipelineSource,
+  type PipelinesResponse,
+} from './ci/pipelines-response.js';

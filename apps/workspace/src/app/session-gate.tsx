@@ -60,7 +60,7 @@ export function SessionGate({ adminOrigin }: { readonly adminOrigin: string | nu
     case 'authenticated':
       return (
         <Shell user={session.user} adminOrigin={adminOrigin}>
-          <Pages />
+          <Pages adminOrigin={adminOrigin} />
         </Shell>
       );
   }

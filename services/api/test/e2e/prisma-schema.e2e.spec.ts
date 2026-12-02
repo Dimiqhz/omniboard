@@ -843,6 +843,13 @@ describe('PrismaModule (e2e)', () => {
       loginLimitPerEmail: 10,
       loginLimitWindowSeconds: 900,
       healthLimitPerMinute: 60,
+      webhookLimitPerMinute: 120,
+      githubToken: undefined,
+      gitlabToken: undefined,
+      gitlabBaseUrl: 'https://gitlab.com',
+      githubWebhookSecret: undefined,
+      gitlabWebhookToken: undefined,
+      ciAllowedOwners: [],
     };
   }
 
@@ -912,5 +919,436 @@ describe('PrismaModule (e2e)', () => {
     await moduleRef.close();
 
     expect(pool.ended).toBe(true);
+  });
+});
+
+describe('Prisma schema of roles, memberships and invitations (e2e)', () => {
+  const pool = new pg.Pool({ connectionString: databaseUrl(), max: 2 });
+  const organizationIds: string[] = [];
+  const userIds: string[] = [];
+  const HEX_HASH = 'a'.repeat(64);
+
+  async function insertOne(sql: string, values: readonly unknown[]): Promise<string> {
+    const result = await pool.query<{ id: string }>(`${sql} RETURNING id`, [...values]);
+    const row = result.rows[0];
+    if (row === undefined) throw new Error('INSERT returned no row');
+    return row.id;
+  }
+
+  async function insertOrganization(): Promise<string> {
+    const id = await insertOne('INSERT INTO organizations (name, slug) VALUES ($1, $2)', [
+      'Организация',
+      `schema-${randomUUID()}`,
+    ]);
+    organizationIds.push(id);
+    return id;
+  }
+
+  async function insertUser(): Promise<string> {
+    const id = await insertOne('INSERT INTO users (email, display_name) VALUES ($1, $2)', [
+      `schema-${randomUUID()}@example.com`,
+      'Пользователь',
+    ]);
+    userIds.push(id);
+    return id;
+  }
+
+  function insertRole(
+    organizationId: string,
+    name: string,
+    permissions: readonly string[] | null = [],
+  ): Promise<string> {
+    return insertOne(
+      'INSERT INTO organization_roles (organization_id, name, name_normalized, permissions) VALUES ($1, $2, $3, $4)',
+      [organizationId, name, name.toLowerCase(), permissions],
+    );
+  }
+
+  function insertMembership(
+    organizationId: string,
+    userId: string,
+    role: string,
+    customRoleId: string | null,
+  ): Promise<unknown> {
+    return pool.query(
+      'INSERT INTO memberships (organization_id, user_id, role, custom_role_id) VALUES ($1, $2, $3, $4)',
+      [organizationId, userId, role, customRoleId],
+    );
+  }
+
+  function insertInvitation(
+    organizationId: string,
+    overrides: { role?: string; email?: string; tokenHash?: string; customRoleId?: string } = {},
+  ): Promise<unknown> {
+    return pool.query(
+      `INSERT INTO invitations (organization_id, email, role, custom_role_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4, $5, now() + interval '7 days')`,
+      [
+        organizationId,
+        overrides.email ?? `guest-${randomUUID()}@example.com`,
+        overrides.role ?? 'member',
+        overrides.customRoleId ?? null,
+        overrides.tokenHash ?? randomUUID().replaceAll('-', '').repeat(2),
+      ],
+    );
+  }
+
+  afterAll(async () => {
+    await pool.query('DELETE FROM invitations WHERE organization_id = ANY($1)', [organizationIds]);
+    await pool.query('DELETE FROM memberships WHERE organization_id = ANY($1)', [organizationIds]);
+    await pool.query('DELETE FROM organization_roles WHERE organization_id = ANY($1)', [
+      organizationIds,
+    ]);
+    await pool.query('DELETE FROM organizations WHERE id = ANY($1)', [organizationIds]);
+    await pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]);
+    await pool.end();
+  });
+
+  describe('organization_roles', () => {
+    it('keeps a role name unique inside an organization, and only there', async () => {
+      const first = await insertOrganization();
+      const second = await insertOrganization();
+      await insertRole(first, 'Аналитик');
+
+      await expectDatabaseError(
+        insertRole(first, 'Аналитик'),
+        UNIQUE_VIOLATION,
+        'organization_roles_organization_id_name_normalized_key',
+      );
+      await expect(insertRole(second, 'Аналитик')).resolves.toEqual(expect.any(String));
+    });
+
+    it.each([['board:manage'], ['card:write'], ['board:view '], ['BOARD:VIEW']])(
+      'refuses the permission %j that is not in the matrix',
+      async (permission) => {
+        const organizationId = await insertOrganization();
+
+        await expectDatabaseError(
+          insertRole(organizationId, 'Роль', ['board:view', permission]),
+          CHECK_VIOLATION,
+          'organization_roles_permissions_check',
+        );
+      },
+    );
+
+    it('refuses an empty permission list being NULL', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertRole(organizationId, 'Роль', null),
+        CHECK_VIOLATION,
+        'organization_roles_permissions_check',
+      );
+    });
+
+    it('accepts every permission of the matrix at once', async () => {
+      const organizationId = await insertOrganization();
+      const all = (
+        await pool.query<{ definition: string }>(
+          `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+           WHERE conname = 'organization_roles_permissions_check'`,
+        )
+      ).rows[0]?.definition.match(/'[a-z]+:[a-z]+'/g);
+
+      const permissions = (all ?? []).map((quoted) => quoted.slice(1, -1));
+
+      expect(permissions).toHaveLength(28);
+      await expect(insertRole(organizationId, 'Всё', permissions)).resolves.toEqual(
+        expect.any(String),
+      );
+    });
+
+    it('refuses an empty name and a name over 60 characters', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertRole(organizationId, ''),
+        CHECK_VIOLATION,
+        'organization_roles_name_check',
+      );
+      await expectDatabaseError(
+        insertRole(organizationId, 'я'.repeat(61)),
+        CHECK_VIOLATION,
+        'organization_roles_name_check',
+      );
+    });
+  });
+
+  describe('memberships.custom_role_id', () => {
+    it('stays NULL for a member who has no custom role, and joined_at is set by default', async () => {
+      const organizationId = await insertOrganization();
+      const userId = await insertUser();
+
+      await insertMembership(organizationId, userId, 'member', null);
+
+      const row = (
+        await pool.query<{ custom_role_id: string | null; joined_at: Date }>(
+          'SELECT custom_role_id, joined_at FROM memberships WHERE organization_id = $1',
+          [organizationId],
+        )
+      ).rows[0];
+      expect(row?.custom_role_id).toBeNull();
+      expect(row?.joined_at).toBeInstanceOf(Date);
+    });
+
+    it('refuses to delete a role a member holds (ON DELETE RESTRICT)', async () => {
+      const organizationId = await insertOrganization();
+      const roleId = await insertRole(organizationId, 'Занятая');
+      await insertMembership(organizationId, await insertUser(), 'member', roleId);
+
+      await expectDatabaseError(
+        pool.query('DELETE FROM organization_roles WHERE id = $1', [roleId]),
+        FOREIGN_KEY_VIOLATION,
+      );
+    });
+
+    it('refuses a role of another organization: the foreign key is composite', async () => {
+      const own = await insertOrganization();
+      const other = await insertOrganization();
+      const foreignRoleId = await insertRole(other, 'Чужая');
+
+      await expectDatabaseError(
+        insertMembership(own, await insertUser(), 'member', foreignRoleId),
+        FOREIGN_KEY_VIOLATION,
+        'memberships_organization_id_custom_role_id_fkey',
+      );
+    });
+
+    it.each(['owner', 'admin'])('refuses a custom role on the system role %s', async (role) => {
+      const organizationId = await insertOrganization();
+      const roleId = await insertRole(organizationId, 'Роль');
+
+      await expectDatabaseError(
+        insertMembership(organizationId, await insertUser(), role, roleId),
+        CHECK_VIOLATION,
+        'memberships_custom_role_check',
+      );
+    });
+
+    it.each(['member', 'viewer'])('accepts a custom role on %s', async (role) => {
+      const organizationId = await insertOrganization();
+      const roleId = await insertRole(organizationId, 'Роль');
+
+      await expect(
+        insertMembership(organizationId, await insertUser(), role, roleId),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  describe('invitations', () => {
+    it('keeps one open invitation per email in an organization', async () => {
+      const organizationId = await insertOrganization();
+      const email = `guest-${randomUUID()}@example.com`;
+      await insertInvitation(organizationId, { email });
+
+      await expectDatabaseError(
+        insertInvitation(organizationId, { email }),
+        UNIQUE_VIOLATION,
+        'invitations_organization_id_email_key',
+      );
+    });
+
+    it('keeps the hash of a token unique', async () => {
+      const first = await insertOrganization();
+      const second = await insertOrganization();
+      await insertInvitation(first, { tokenHash: HEX_HASH });
+
+      await expectDatabaseError(
+        insertInvitation(second, { tokenHash: HEX_HASH }),
+        UNIQUE_VIOLATION,
+        'invitations_token_hash_key',
+      );
+    });
+
+    it('refuses an invitation for an owner', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertInvitation(organizationId, { role: 'owner' }),
+        CHECK_VIOLATION,
+        'invitations_role_check',
+      );
+    });
+
+    it.each(['short', 'A'.repeat(64), 'g'.repeat(64), `${'a'.repeat(63)} `])(
+      'refuses %j as a token hash: only a lower-case sha256 in hex fits',
+      async (tokenHash) => {
+        const organizationId = await insertOrganization();
+
+        await expectDatabaseError(
+          insertInvitation(organizationId, { tokenHash }),
+          CHECK_VIOLATION,
+          'invitations_token_hash_check',
+        );
+      },
+    );
+
+    it('refuses an email that is not lower-case', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertInvitation(organizationId, { email: 'Guest@Example.com' }),
+        CHECK_VIOLATION,
+        'invitations_email_check',
+      );
+    });
+
+    it('refuses a role of another organization', async () => {
+      const own = await insertOrganization();
+      const foreignRoleId = await insertRole(await insertOrganization(), 'Чужая');
+
+      await expectDatabaseError(
+        insertInvitation(own, { customRoleId: foreignRoleId }),
+        FOREIGN_KEY_VIOLATION,
+        'invitations_organization_id_custom_role_id_fkey',
+      );
+    });
+
+    it('refuses to delete a role that a pending invitation names', async () => {
+      const organizationId = await insertOrganization();
+      const roleId = await insertRole(organizationId, 'Приглашённая');
+      await insertInvitation(organizationId, { customRoleId: roleId });
+
+      await expectDatabaseError(
+        pool.query('DELETE FROM organization_roles WHERE id = $1', [roleId]),
+        FOREIGN_KEY_VIOLATION,
+      );
+    });
+  });
+
+  describe('billing', () => {
+    function insertInvoice(
+      organizationId: string,
+      fields: { number?: string; amountKopecks?: number; seats?: number; periodDays?: number } = {},
+    ): Promise<string> {
+      return insertOne(
+        `INSERT INTO invoices (organization_id, number, plan, seats, amount_kopecks, period_start, period_end)
+         VALUES ($1, $2, 'team', $3, $4, '2026-11-01T00:00:00Z',
+                 '2026-11-01T00:00:00Z'::timestamptz + make_interval(days => $5))`,
+        [
+          organizationId,
+          fields.number ?? 'DEMO-000001',
+          fields.seats ?? 5,
+          fields.amountKopecks ?? 345_000,
+          fields.periodDays ?? 30,
+        ],
+      );
+    }
+
+    it('starts an organization on the free plan with five seats', async () => {
+      const organizationId = await insertOrganization();
+
+      const result = await pool.query<{ plan: string; seat_count: number; has_anchor: boolean }>(
+        'SELECT plan, seat_count, billing_period_start IS NOT NULL AS has_anchor FROM organizations WHERE id = $1',
+        [organizationId],
+      );
+
+      expect(result.rows).toEqual([{ plan: 'free', seat_count: 5, has_anchor: true }]);
+    });
+
+    it('rejects a plan the catalog does not know', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        pool.query(`UPDATE organizations SET plan = 'enterprise' WHERE id = $1`, [organizationId]),
+        '22P02',
+      );
+    });
+
+    it.each([0, -3])('rejects seat_count %s', async (seatCount) => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        pool.query('UPDATE organizations SET seat_count = $2 WHERE id = $1', [
+          organizationId,
+          seatCount,
+        ]),
+        CHECK_VIOLATION,
+        'organizations_seat_count_check',
+      );
+    });
+
+    it('stores an invoice as paid in the demo by default', async () => {
+      const organizationId = await insertOrganization();
+      const id = await insertInvoice(organizationId);
+
+      const result = await pool.query<{ status: string }>(
+        'SELECT status FROM invoices WHERE id = $1',
+        [id],
+      );
+
+      expect(result.rows).toEqual([{ status: 'paid_demo' }]);
+    });
+
+    it('rejects a negative amount', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertInvoice(organizationId, { amountKopecks: -1 }),
+        CHECK_VIOLATION,
+        'invoices_amount_kopecks_check',
+      );
+    });
+
+    it('accepts a zero amount: a move to the free plan is an invoice for nothing', async () => {
+      const organizationId = await insertOrganization();
+
+      await expect(insertInvoice(organizationId, { amountKopecks: 0 })).resolves.toEqual(
+        expect.any(String),
+      );
+    });
+
+    it('rejects no seats on an invoice', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertInvoice(organizationId, { seats: 0 }),
+        CHECK_VIOLATION,
+        'invoices_seats_check',
+      );
+    });
+
+    it('rejects a period that does not end after it starts', async () => {
+      const organizationId = await insertOrganization();
+
+      await expectDatabaseError(
+        insertInvoice(organizationId, { periodDays: 0 }),
+        CHECK_VIOLATION,
+        'invoices_period_check',
+      );
+    });
+
+    it('keeps the number of an invoice unique inside an organization only', async () => {
+      const first = await insertOrganization();
+      const second = await insertOrganization();
+      await insertInvoice(first);
+
+      await expectDatabaseError(
+        insertInvoice(first),
+        UNIQUE_VIOLATION,
+        'invoices_organization_id_number_key',
+      );
+      await expect(insertInvoice(second)).resolves.toEqual(expect.any(String));
+    });
+
+    it('rejects an invoice of an organization that does not exist', async () => {
+      await expectDatabaseError(
+        insertInvoice(randomUUID()),
+        FOREIGN_KEY_VIOLATION,
+        'invoices_organization_id_fkey',
+      );
+    });
+
+    it('goes with its organization', async () => {
+      const organizationId = await insertOrganization();
+      await insertInvoice(organizationId);
+
+      await pool.query('DELETE FROM organizations WHERE id = $1', [organizationId]);
+
+      const result = await pool.query('SELECT 1 FROM invoices WHERE organization_id = $1', [
+        organizationId,
+      ]);
+      expect(result.rows).toEqual([]);
+    });
   });
 });

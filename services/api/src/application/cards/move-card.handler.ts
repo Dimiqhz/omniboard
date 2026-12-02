@@ -10,6 +10,10 @@ import { toCardDto } from './card-dto.js';
 import { rankForCardPlacement } from './card-position.js';
 import { MoveCardCommand } from './move-card.command.js';
 
+/**
+ * The card is read once to determine which locks to take and again under them, so the move uses the
+ * locked state.
+ */
 @CommandHandler(MoveCardCommand)
 export class MoveCardHandler implements ICommandHandler<MoveCardCommand, CardDto> {
   constructor(
@@ -20,7 +24,7 @@ export class MoveCardHandler implements ICommandHandler<MoveCardCommand, CardDto
   ) {}
 
   async execute(command: MoveCardCommand): Promise<CardDto> {
-    const { boardId, cardId, request } = command;
+    const { boardId, cardId, request, actorId } = command;
     const { card, events } = await this.unitOfWork.run(async ({ columns, cards, cardEvents }) => {
       const located = await cards.findById(boardId, cardId);
       if (located === null) throw new NotFoundError('Card does not exist.');
@@ -54,7 +58,7 @@ export class MoveCardHandler implements ICommandHandler<MoveCardCommand, CardDto
         type: 'moved',
         fromColumnId: current.columnId,
         toColumnId: target.id,
-        actorId: null,
+        actorId,
         changedFields: [],
         occurredAt: now,
       });

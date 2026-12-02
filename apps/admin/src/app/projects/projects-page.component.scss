@@ -1,0 +1,113 @@
+:host {
+  display: block;
+  padding: var(--ob-space-24) var(--ob-space-32);
+}
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ob-space-8) var(--ob-space-16);
+  margin-bottom: var(--ob-space-24);
+
+  h1 {
+    margin: 0;
+    font: var(--ob-font-title);
+  }
+}
+
+h2 {
+  margin: 0 0 var(--ob-space-12);
+  font: var(--ob-font-heading-small);
+}
+
+.muted {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.mono {
+  font: var(--ob-font-mono-label);
+}
+
+.create {
+  margin-bottom: var(--ob-space-32);
+  padding-bottom: var(--ob-space-24);
+  border-bottom: 1px solid var(--ob-color-border-default);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ob-space-12);
+
+  mat-form-field {
+    width: 17.5rem;
+  }
+}
+
+.done {
+  p {
+    margin: 0 0 var(--ob-space-12);
+    font: var(--ob-font-body);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ob-space-8);
+}
+
+.error {
+  margin: var(--ob-space-8) 0 0;
+  color: var(--ob-color-status-danger);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-space-12);
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border: 1px solid var(--ob-color-status-danger);
+  border-radius: var(--ob-radius-2);
+  color: var(--ob-color-status-danger);
+}
+
+.state {
+  margin: 0;
+  padding: var(--ob-space-16) 0;
+  color: var(--ob-color-text-muted);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--ob-font-body);
+}
+
+th,
+td {
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border-bottom: 1px solid var(--ob-color-border-default);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+  white-space: nowrap;
+}
+
+td a {
+  margin-left: var(--ob-space-8);
+  color: var(--ob-color-text-primary);
+
+  &:focus-visible {
+    outline: var(--ob-size-focus-width) solid var(--ob-color-focus-ring);
+    outline-offset: var(--ob-size-focus-offset);
+  }
+}

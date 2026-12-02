@@ -1,6 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { RawBodyRequest } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import type { IncomingMessage } from 'node:http';
 import helmet from 'helmet';
 import type { AppConfig } from '../../infrastructure/config/app-config.js';
 import { DomainErrorFilter } from './domain-error.filter.js';
@@ -20,6 +22,7 @@ const FORM_BODY_LIMIT_KIBIBYTES = 16;
 export const FORM_BODY_LIMIT_BYTES = FORM_BODY_LIMIT_KIBIBYTES * BYTES_PER_KIBIBYTE;
 
 const AUTH_PATH_PREFIX = '/auth';
+const WEBHOOK_PATH_PREFIX = '/webhooks/';
 
 export const API_DOCS_PATH = 'docs';
 export const API_DOCS_JSON_PATH = 'docs-json';
@@ -35,6 +38,16 @@ export interface HttpAppOptions {
 function setNoStore(_request: Request, response: Response, next: NextFunction): void {
   response.setHeader('Cache-Control', 'no-store');
   next();
+}
+
+/**
+ * Keeps the raw bytes of webhook bodies, which the signature covers; other routes keep only the
+ * parsed body. The buffer is at most {@link JSON_BODY_LIMIT_BYTES}.
+ */
+function keepRawBodyOfWebhooks(request: IncomingMessage, _response: unknown, body: Buffer): void {
+  if (request.url?.startsWith(WEBHOOK_PATH_PREFIX) === true) {
+    (request as RawBodyRequest<IncomingMessage>).rawBody = body;
+  }
 }
 
 function setUpApiDocs(app: NestExpressApplication): void {
@@ -57,7 +70,7 @@ function setUpApiDocs(app: NestExpressApplication): void {
  */
 export function configureHttpApp(app: NestExpressApplication, options: HttpAppOptions): void {
   app.set('trust proxy', options.config.trustProxy);
-  app.useBodyParser('json', { limit: JSON_BODY_LIMIT_BYTES });
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT_BYTES, verify: keepRawBodyOfWebhooks });
   app.useBodyParser('urlencoded', { limit: FORM_BODY_LIMIT_BYTES, extended: false });
   app.enableCors({ origin: [...options.config.authAllowedOrigins], credentials: true });
   app.use(AUTH_PATH_PREFIX, setNoStore);

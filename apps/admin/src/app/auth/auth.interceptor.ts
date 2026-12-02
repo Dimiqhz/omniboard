@@ -11,6 +11,7 @@ function withBearer(request: HttpRequest<unknown>, token: string): HttpRequest<u
 }
 
 function needsAccessToken(url: string, apiOrigin: string): boolean {
+  if (url === `${apiOrigin}/auth/me`) return true;
   return url.startsWith(`${apiOrigin}/`) && !url.startsWith(`${apiOrigin}/auth/`);
 }
 

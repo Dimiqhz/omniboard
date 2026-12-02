@@ -31,6 +31,21 @@
   letter-spacing: -0.02em;
 }
 
+.shell__switch {
+  display: grid;
+  gap: var(--ob-space-4);
+
+  select {
+    min-width: 0;
+    padding: var(--ob-space-4) var(--ob-space-8);
+    border: 1px solid var(--ob-color-border-default);
+    border-radius: var(--ob-radius-2);
+    background: var(--ob-color-bg-base);
+    color: var(--ob-color-text-primary);
+    font: var(--ob-font-body);
+  }
+}
+
 .shell__portal {
   font: var(--ob-font-caption);
   color: var(--ob-color-text-muted);

@@ -16,8 +16,12 @@ function Redirect({ to }: { readonly to: string }) {
   return null;
 }
 
+export interface PagesProps {
+  readonly adminOrigin?: string | null;
+}
+
 /** The page content for the current URL. */
-export function Pages() {
+export function Pages({ adminOrigin = null }: PagesProps) {
   const pathname = usePathname();
   const chatRoute = parseChatRoute(pathname);
   if (chatRoute !== null) return <ChatPage channelId={chatRoute.channelId} />;
@@ -26,7 +30,7 @@ export function Pages() {
     case '/':
       return <Redirect to={DEFAULT_ROUTE} />;
     case ROUTES.board:
-      return <BoardHome />;
+      return <BoardHome adminOrigin={adminOrigin} />;
     default: {
       const boardRoute = parseBoardRoute(pathname);
       if (boardRoute !== null) return <BoardPage key={boardRoute.boardId} route={boardRoute} />;

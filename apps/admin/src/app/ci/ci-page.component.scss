@@ -1,0 +1,243 @@
+:host {
+  display: block;
+  padding: var(--ob-space-24) var(--ob-space-32);
+}
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ob-space-8) var(--ob-space-16);
+  margin-bottom: var(--ob-space-16);
+
+  h1 {
+    margin: 0;
+    font: var(--ob-font-title);
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ob-space-16);
+  }
+}
+
+.head-action {
+  margin-left: auto;
+}
+
+.muted {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.mono {
+  font: var(--ob-font-mono-label);
+}
+
+.demo-mark {
+  padding: var(--ob-space-4) var(--ob-space-8);
+  border: 1px solid var(--ob-color-accent-fill);
+  border-radius: var(--ob-radius-2);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-caption);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ob-space-12) var(--ob-space-24);
+  margin-bottom: var(--ob-space-24);
+  padding-bottom: var(--ob-space-16);
+  border-bottom: 1px solid var(--ob-color-border-default);
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-8);
+
+  select {
+    min-width: 12.5rem;
+    padding: var(--ob-space-4) var(--ob-space-8);
+    border: 1px solid var(--ob-color-border-strong);
+    border-radius: var(--ob-radius-2);
+    background: var(--ob-color-bg-base);
+    color: var(--ob-color-text-primary);
+    font: var(--ob-font-body);
+
+    &:focus-visible {
+      outline: var(--ob-size-focus-width) solid var(--ob-color-focus-ring);
+      outline-offset: var(--ob-size-focus-offset);
+    }
+  }
+}
+
+.filter-label {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-body);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-space-12);
+  margin-bottom: var(--ob-space-16);
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border: 1px solid var(--ob-color-status-danger);
+  border-radius: var(--ob-radius-2);
+  color: var(--ob-color-status-danger);
+
+  strong {
+    margin-right: var(--ob-space-8);
+  }
+}
+
+.state {
+  margin: 0;
+  padding: var(--ob-space-16) 0;
+  color: var(--ob-color-text-muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ob-space-12);
+  padding: var(--ob-space-24) 0;
+
+  p {
+    margin: 0;
+    font: var(--ob-font-body);
+  }
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ob-space-8) var(--ob-space-24);
+  margin: 0 0 var(--ob-space-16);
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ob-space-4);
+  }
+}
+
+.strip-count {
+  font: var(--ob-font-mono-label);
+}
+
+.status-success {
+  color: var(--ob-color-status-success);
+}
+
+.status-failed {
+  color: var(--ob-color-status-danger);
+}
+
+.status-running {
+  color: var(--ob-color-text-primary);
+}
+
+.status-queued,
+.status-canceled {
+  color: var(--ob-color-text-muted);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-space-8);
+  font: var(--ob-font-control);
+
+  &::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.status-running::before {
+    background: var(--ob-color-accent-fill);
+  }
+
+  &.status-queued::before,
+  &.status-canceled::before {
+    background: transparent;
+    border: 1px solid currentColor;
+    box-sizing: border-box;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+
+  &[aria-busy='true'] {
+    opacity: 0.7;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--ob-font-body);
+}
+
+th,
+td {
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border-bottom: 1px solid var(--ob-color-border-default);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+  white-space: nowrap;
+}
+
+.commit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-4);
+  max-width: 26.25rem;
+
+  b {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .mono {
+    overflow-wrap: anywhere;
+  }
+}
+
+.card-title {
+  display: block;
+}
+
+a {
+  color: var(--ob-color-text-primary);
+
+  &:focus-visible {
+    outline: var(--ob-size-focus-width) solid var(--ob-color-focus-ring);
+    outline-offset: var(--ob-size-focus-offset);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

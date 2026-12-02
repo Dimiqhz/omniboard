@@ -30,7 +30,7 @@ export class OpenDirectChannelHandler implements ICommandHandler<
     const directKey = directChannelKey(principalId, peerId);
     const shared = await this.directory.findSharedOrganization(principalId, peerId);
     if (shared === null) throw new NotFoundError('The person does not exist.');
-    if (!hasPermission(shared.role, 'chat:write')) {
+    if (!hasPermission(shared.role, 'chat:update')) {
       throw new ForbiddenError('Action is not permitted.');
     }
     const channel = await this.store.openDirectChannel({

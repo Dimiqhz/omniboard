@@ -12,6 +12,7 @@ import { MoveCardCommand } from './move-card.command.js';
 import { MoveCardHandler } from './move-card.handler.js';
 
 const BOARD_ID = '33333333-3333-4333-8333-333333333333';
+const ACTOR_ID = '77777777-7777-4777-8777-777777777777';
 const OTHER_BOARD_ID = '44444444-4444-4444-8444-444444444444';
 const TODO_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const DOING_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -55,6 +56,16 @@ function move(
 }
 
 describe('MoveCardHandler', () => {
+  it('records the acting user as the actor of the moved event', async () => {
+    const { kit, handler } = setup();
+
+    await handler.execute(
+      new MoveCardCommand(BOARD_ID, CARD_ID, { toColumnId: DONE_ID, expectedVersion: 1 }, ACTOR_ID),
+    );
+
+    expect(kit.store.cardEvents.map((event) => event.actorId)).toEqual([ACTOR_ID]);
+  });
+
   it('moves the card to another column and bumps the version', async () => {
     const { kit, handler } = setup();
 

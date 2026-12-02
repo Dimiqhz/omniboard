@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { chatCardIdsSchema, chatMentionsSchema, chatMessageBodySchema } from './chat-message.js';
 

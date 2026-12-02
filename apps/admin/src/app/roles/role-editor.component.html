@@ -1,0 +1,77 @@
+@let current = role();
+@let roleForm = form();
+<form [formGroup]="roleForm" (ngSubmit)="save()" class="editor">
+  <header class="head">
+    <div>
+      <h2>{{ isNew() ? 'Новая роль' : current.name }}</h2>
+      @if (current.isSystem) {
+        <p class="sub">Системная роль: права нельзя менять</p>
+      } @else if (current.memberCount !== null) {
+        <p class="sub">Участников с ролью: {{ current.memberCount }}</p>
+      }
+    </div>
+    @if (!current.isSystem) {
+      <div class="actions">
+        <button mat-stroked-button type="button" (click)="cancel()">Отмена</button>
+        <button mat-flat-button type="submit" [disabled]="!canSave()">Сохранить</button>
+      </div>
+    }
+  </header>
+
+  @if (violationMessages().length > 0) {
+    <div class="summary" role="alert">
+      <b>Роль не сохранена: проверьте права</b>
+      <ul>
+        @for (message of violationMessages(); track message) {
+          <li>{{ message }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <mat-form-field class="name">
+    <mat-label>Название роли</mat-label>
+    <input matInput formControlName="name" [attr.maxlength]="nameMaxLength" autocomplete="off" />
+    @if (roleForm.controls.name.hasError('required')) {
+      <mat-error>Укажите название роли</mat-error>
+    } @else if (isNameTaken()) {
+      <mat-error>Роль с таким названием уже есть</mat-error>
+    }
+  </mat-form-field>
+
+  <table
+    class="matrix"
+    [attr.aria-label]="'Права роли «' + current.name + '»'"
+    formGroupName="permissions"
+  >
+    <thead>
+      <tr>
+        <th scope="col">Раздел</th>
+        @for (action of actions; track action) {
+          <th scope="col">{{ actionLabels[action] }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (section of sections; track section) {
+        <tr [formGroupName]="section">
+          <th scope="row">{{ sectionLabels[section] }}</th>
+          @for (action of actions; track action) {
+            <td>
+              <mat-checkbox
+                [formControlName]="action"
+                [attr.aria-label]="
+                  sectionLabels[section] + ': ' + actionLabels[action].toLowerCase()
+                "
+              />
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (!isNew() && !current.isSystem) {
+    <button mat-button type="button" class="remove" (click)="remove()">Удалить роль</button>
+  }
+</form>

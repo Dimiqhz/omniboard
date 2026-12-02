@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+.frame {
+  position: relative;
+  height: 13.75rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ob-space-4) var(--ob-space-16);
+  margin: var(--ob-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: var(--ob-space-4);
+}

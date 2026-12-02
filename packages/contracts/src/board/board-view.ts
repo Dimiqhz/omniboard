@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { cardSchema } from '../card/card.js';
 import { columnSchema } from '../column/column.js';

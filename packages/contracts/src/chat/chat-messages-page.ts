@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { chatMessageSchema } from './chat-message.js';
 import { CHAT_HISTORY_MAX_LIMIT } from './chat-history-query.js';

@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { MEMBERSHIP_ROLES, apiErrorBodySchema, boardViewSchema } from '@omniboard/contracts';
-import type { MembershipRole } from '@omniboard/contracts';
+import {
+  MEMBERSHIP_ROLES,
+  PERMISSIONS,
+  apiErrorBodySchema,
+  boardViewSchema,
+} from '@omniboard/contracts';
+import type { MembershipRole, Permission } from '@omniboard/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -34,7 +39,7 @@ interface Fixture {
 
 interface Operation {
   readonly name: string;
-  readonly permission: 'board:read' | 'board:manage' | 'card:write';
+  readonly permission: Permission;
   readonly okStatus: number;
   readonly send: (http: TestAgent, fixture: Fixture) => request.Test;
 }
@@ -45,51 +50,51 @@ interface Operation {
 const OPERATIONS: readonly Operation[] = [
   {
     name: 'POST /projects/:projectId/boards',
-    permission: 'board:manage',
+    permission: 'board:create',
     okStatus: 201,
     send: (http, fx) => http.post(`/projects/${fx.projectId}/boards`).send({ name: 'Новая' }),
   },
   {
     name: 'GET /boards/:boardId',
-    permission: 'board:read',
+    permission: 'board:view',
     okStatus: 200,
     send: (http, fx) => http.get(`/boards/${fx.boardId}`),
   },
   {
     name: 'PATCH /boards/:boardId',
-    permission: 'board:manage',
+    permission: 'board:update',
     okStatus: 200,
     send: (http, fx) => http.patch(`/boards/${fx.boardId}`).send({ name: 'Переименована' }),
   },
   {
     name: 'DELETE /boards/:boardId',
-    permission: 'board:manage',
+    permission: 'board:delete',
     okStatus: 204,
     send: (http, fx) => http.delete(`/boards/${fx.boardId}`),
   },
   {
     name: 'POST /boards/:boardId/columns',
-    permission: 'board:manage',
+    permission: 'board:create',
     okStatus: 201,
     send: (http, fx) =>
       http.post(`/boards/${fx.boardId}/columns`).send({ name: 'Новая', wipLimit: null }),
   },
   {
     name: 'PATCH /boards/:boardId/columns/:columnId',
-    permission: 'board:manage',
+    permission: 'board:update',
     okStatus: 200,
     send: (http, fx) =>
       http.patch(`/boards/${fx.boardId}/columns/${fx.columnId}`).send({ name: 'Другая' }),
   },
   {
     name: 'DELETE /boards/:boardId/columns/:columnId',
-    permission: 'board:manage',
+    permission: 'board:delete',
     okStatus: 204,
     send: (http, fx) => http.delete(`/boards/${fx.boardId}/columns/${fx.emptyColumnId}`),
   },
   {
     name: 'POST /boards/:boardId/cards',
-    permission: 'card:write',
+    permission: 'board:update',
     okStatus: 201,
     send: (http, fx) =>
       http
@@ -98,13 +103,13 @@ const OPERATIONS: readonly Operation[] = [
   },
   {
     name: 'GET /boards/:boardId/cards/:cardId',
-    permission: 'board:read',
+    permission: 'board:view',
     okStatus: 200,
     send: (http, fx) => http.get(`/boards/${fx.boardId}/cards/${fx.cardId}`),
   },
   {
     name: 'PATCH /boards/:boardId/cards/:cardId',
-    permission: 'card:write',
+    permission: 'board:update',
     okStatus: 200,
     send: (http, fx) =>
       http
@@ -113,7 +118,7 @@ const OPERATIONS: readonly Operation[] = [
   },
   {
     name: 'POST /boards/:boardId/cards/:cardId/move',
-    permission: 'card:write',
+    permission: 'board:update',
     okStatus: 200,
     send: (http, fx) =>
       http
@@ -122,25 +127,30 @@ const OPERATIONS: readonly Operation[] = [
   },
   {
     name: 'DELETE /boards/:boardId/cards/:cardId',
-    permission: 'card:write',
+    permission: 'board:update',
     okStatus: 204,
     send: (http, fx) => http.delete(`/boards/${fx.boardId}/cards/${fx.cardId}`),
   },
   {
     name: 'GET /boards/:boardId/cards/:cardId/events',
-    permission: 'board:read',
+    permission: 'board:view',
     okStatus: 200,
     send: (http, fx) => http.get(`/boards/${fx.boardId}/cards/${fx.cardId}/events`),
   },
 ];
 
-const ALLOWED: Readonly<
-  Record<MembershipRole, Readonly<Record<Operation['permission'], boolean>>>
-> = {
-  owner: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  admin: { 'board:read': true, 'board:manage': true, 'card:write': true },
-  member: { 'board:read': true, 'board:manage': false, 'card:write': true },
-  viewer: { 'board:read': true, 'board:manage': false, 'card:write': false },
+const ALLOWED: Readonly<Record<MembershipRole, readonly Permission[]>> = {
+  owner: PERMISSIONS,
+  admin: PERMISSIONS,
+  member: [
+    'board:view',
+    'board:update',
+    'canvas:view',
+    'canvas:update',
+    'chat:view',
+    'chat:update',
+  ],
+  viewer: ['board:view', 'canvas:view', 'chat:view'],
 };
 
 describe('RBAC on the kanban REST routes (e2e)', () => {
@@ -195,7 +205,7 @@ describe('RBAC on the kanban REST routes (e2e)', () => {
     it.each(OPERATIONS)('$name', async (operation) => {
       const fixture = await newFixture();
       const before = await readBoard(fixture);
-      const isAllowed = ALLOWED[role][operation.permission];
+      const isAllowed = ALLOWED[role].includes(operation.permission);
 
       const response = await operation.send(member(role).http, fixture);
 
@@ -340,6 +350,54 @@ describe('RBAC on the kanban REST routes (e2e)', () => {
       });
 
       const response = await removed.http.get(`/boards/${fixture.boardId}`);
+
+      expect(response.status).toBe(403);
+    });
+  });
+
+  describe('a member with a custom role', () => {
+    async function memberWithRole(permissions: readonly Permission[]): Promise<TestMember> {
+      const holder = await workspace.addMember('member');
+      const role = await api.prisma.organizationRole.create({
+        data: {
+          organizationId: workspace.organizationId,
+          name: `Роль ${holder.userId}`,
+          nameNormalized: `роль ${holder.userId}`,
+          permissions: [...permissions],
+        },
+      });
+      await api.prisma.membership.update({
+        where: {
+          organizationId_userId: {
+            organizationId: workspace.organizationId,
+            userId: holder.userId,
+          },
+        },
+        data: { customRoleId: role.id },
+      });
+      return holder;
+    }
+
+    it.each(OPERATIONS)(
+      '$name follows the permissions of the role, not of the system role',
+      async (operation) => {
+        const fixture = await newFixture();
+        const holder = await memberWithRole(['board:view', 'board:create', 'board:delete']);
+        const isAllowed = ['board:view', 'board:create', 'board:delete'].includes(
+          operation.permission,
+        );
+
+        const response = await operation.send(holder.http, fixture);
+
+        expect(response.status).toBe(isAllowed ? operation.okStatus : 403);
+      },
+    );
+
+    it('gets nothing from a role without permissions', async () => {
+      const fixture = await newFixture();
+      const holder = await memberWithRole([]);
+
+      const response = await holder.http.get(`/boards/${fixture.boardId}`);
 
       expect(response.status).toBe(403);
     });

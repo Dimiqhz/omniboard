@@ -17,11 +17,14 @@ const PROJECT_ID = '22222222-2222-4222-8222-222222222222';
 
 class OpenRoutes {}
 
-@RequirePermission('card:write')
+@RequirePermission('board:update')
 class CardWriteRoutes {}
 
-@RequirePermission('board:manage')
+@RequirePermission('board:delete')
 class BoardManageRoutes {}
+
+@RequirePermission('users:update')
+class UserRoutes {}
 
 function setup() {
   const resolver = new InMemoryResourceScopeResolver();
@@ -72,6 +75,48 @@ describe('PermissionGuard', () => {
     expect(resolver.lookups).toEqual([
       { principalId: PRINCIPAL_ID, resource: { kind: 'project', id: PROJECT_ID } },
     ]);
+  });
+
+  it('checks the permission on the organization named by :organizationId', async () => {
+    const { guard, resolver } = setup();
+    resolver.addMembership(ORGANIZATION_ID, PRINCIPAL_ID, 'member', ['users:view', 'users:update']);
+
+    await expect(
+      guard.canActivate(contextOf(UserRoutes, { organizationId: ORGANIZATION_ID })),
+    ).resolves.toBe(true);
+
+    expect(resolver.lookups).toEqual([
+      { principalId: PRINCIPAL_ID, resource: { kind: 'organization', id: ORGANIZATION_ID } },
+    ]);
+  });
+
+  it('refuses an organization the principal does not belong to', async () => {
+    const { guard } = setup();
+    const otherOrganizationId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+    await expect(
+      guard.canActivate(contextOf(UserRoutes, { organizationId: otherOrganizationId })),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('refuses a plain member the user management of the organization', async () => {
+    const { guard } = setup();
+
+    await expect(
+      guard.canActivate(contextOf(UserRoutes, { organizationId: ORGANIZATION_ID })),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('answers a malformed :organizationId with the validation error, without a lookup', async () => {
+    const { guard, resolver } = setup();
+
+    const refusal = await guard
+      .canActivate(contextOf(UserRoutes, { organizationId: 'not-a-uuid' }))
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ValidationFailedException);
+    expect((refusal as ValidationFailedException).fields).toEqual(['organizationId']);
+    expect(resolver.lookups).toEqual([]);
   });
 
   it('refuses a role that lacks the permission with ForbiddenError', async () => {
@@ -133,7 +178,7 @@ describe('PermissionGuard', () => {
 
   it('propagates a resolver failure instead of allowing', async () => {
     const { guard, resolver } = setup();
-    resolver.findMemberRole = () => Promise.reject(new Error('database down'));
+    resolver.findMemberPermissions = () => Promise.reject(new Error('database down'));
 
     await expect(
       guard.canActivate(contextOf(CardWriteRoutes, { boardId: BOARD_ID })),

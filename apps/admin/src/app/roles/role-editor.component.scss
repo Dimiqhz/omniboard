@@ -1,0 +1,71 @@
+.editor {
+  display: grid;
+  gap: var(--ob-space-16);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+    font: var(--ob-font-title);
+  }
+}
+
+.sub {
+  margin: var(--ob-space-4) 0 0;
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.actions {
+  display: flex;
+  gap: var(--ob-space-8);
+}
+
+.summary {
+  padding: var(--ob-space-12);
+  border: 1px solid var(--ob-color-status-danger);
+  border-radius: var(--ob-radius-2);
+  color: var(--ob-color-status-danger);
+
+  ul {
+    margin: var(--ob-space-8) 0 0;
+    padding-left: var(--ob-space-16);
+  }
+}
+
+.name {
+  max-width: 26.25rem;
+}
+
+.matrix {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 40rem;
+
+  th,
+  td {
+    padding: var(--ob-space-4) var(--ob-space-12);
+    border-bottom: 1px solid var(--ob-color-border-default);
+    text-align: center;
+    font: var(--ob-font-body);
+  }
+
+  th[scope='row'],
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    color: var(--ob-color-text-muted);
+    font: var(--ob-font-heading-small);
+  }
+}
+
+.remove {
+  justify-self: start;
+  color: var(--ob-color-status-danger);
+}

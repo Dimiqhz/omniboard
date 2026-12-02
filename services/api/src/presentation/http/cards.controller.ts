@@ -33,6 +33,7 @@ import { GetCardHistoryQuery } from '../../application/cards/get-card-history.qu
 import { GetCardQuery } from '../../application/cards/get-card.query.js';
 import { MoveCardCommand } from '../../application/cards/move-card.command.js';
 import { UpdateCardCommand } from '../../application/cards/update-card.command.js';
+import { CurrentPrincipal, type Principal } from './current-principal.decorator.js';
 import { ApiErrors, ApiJsonBody, ApiJsonResult } from './openapi-decorators.js';
 import { RequirePermission } from './require-permission.decorator.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
@@ -52,7 +53,7 @@ export class CardsController {
   ) {}
 
   @Post()
-  @RequirePermission('card:write')
+  @RequirePermission('board:update')
   @ApiOperation({ summary: 'Создать карточку' })
   @ApiJsonBody(createCardRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, cardSchema)
@@ -66,12 +67,15 @@ export class CardsController {
   createCard(
     @Param('boardId', uuidPipe) boardId: string,
     @Body(new ZodValidationPipe(createCardRequestSchema)) body: CreateCardRequest,
+    @CurrentPrincipal() principal: Principal,
   ): Promise<Card> {
-    return this.commandBus.execute<CreateCardCommand, Card>(new CreateCardCommand(boardId, body));
+    return this.commandBus.execute<CreateCardCommand, Card>(
+      new CreateCardCommand(boardId, body, principal.userId),
+    );
   }
 
   @Get(':cardId')
-  @RequirePermission('board:read')
+  @RequirePermission('board:view')
   @ApiOperation({ summary: 'Получить карточку' })
   @ApiJsonResult(HttpStatus.OK, cardSchema)
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND)
@@ -83,7 +87,7 @@ export class CardsController {
   }
 
   @Patch(':cardId')
-  @RequirePermission('card:write')
+  @RequirePermission('board:update')
   @ApiOperation({ summary: 'Изменить поля карточки' })
   @ApiJsonBody(updateCardRequestSchema)
   @ApiJsonResult(HttpStatus.OK, cardSchema)
@@ -98,14 +102,15 @@ export class CardsController {
     @Param('boardId', uuidPipe) boardId: string,
     @Param('cardId', uuidPipe) cardId: string,
     @Body(new ZodValidationPipe(updateCardRequestSchema)) body: UpdateCardRequest,
+    @CurrentPrincipal() principal: Principal,
   ): Promise<Card> {
     return this.commandBus.execute<UpdateCardCommand, Card>(
-      new UpdateCardCommand(boardId, cardId, body),
+      new UpdateCardCommand(boardId, cardId, body, principal.userId),
     );
   }
 
   @Delete(':cardId')
-  @RequirePermission('card:write')
+  @RequirePermission('board:update')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать карточку' })
   @ApiNoContentResponse({ description: 'Карточка заархивирована' })
@@ -120,7 +125,7 @@ export class CardsController {
   }
 
   @Post(':cardId/move')
-  @RequirePermission('card:write')
+  @RequirePermission('board:update')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Переместить карточку в колонку и позицию' })
   @ApiJsonBody(moveCardRequestSchema)
@@ -136,14 +141,15 @@ export class CardsController {
     @Param('boardId', uuidPipe) boardId: string,
     @Param('cardId', uuidPipe) cardId: string,
     @Body(new ZodValidationPipe(moveCardRequestSchema)) body: MoveCardRequest,
+    @CurrentPrincipal() principal: Principal,
   ): Promise<Card> {
     return this.commandBus.execute<MoveCardCommand, Card>(
-      new MoveCardCommand(boardId, cardId, body),
+      new MoveCardCommand(boardId, cardId, body, principal.userId),
     );
   }
 
   @Get(':cardId/events')
-  @RequirePermission('board:read')
+  @RequirePermission('board:view')
   @ApiOperation({ summary: 'История карточки, страница за страницей' })
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiQuery({ name: 'limit', required: false, type: Number })

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { DISPLAY_NAME_MAX_LENGTH } from '../auth/current-user.js';
 import { chatCounterSchema } from './chat-seq.js';

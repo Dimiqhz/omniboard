@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const CARD_EVENT_TYPES = ['created', 'updated', 'moved'] as const;
 

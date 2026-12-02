@@ -1,4 +1,4 @@
-import type { CurrentUser, MembershipRole } from '@omniboard/contracts';
+import type { CurrentUser, MembershipRole, MembershipSummary } from '@omniboard/contracts';
 import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import type { NewAccount } from '../../domain/identity/new-account.js';
 import type {
@@ -38,6 +38,17 @@ export class InMemoryUserAccountRepository implements UserAccountRepository {
     const found = this.users.get(userId);
     if (found === undefined) return Promise.resolve(null);
     return Promise.resolve({ id: found.id, email: found.email, displayName: found.displayName });
+  }
+
+  listMemberships(userId: string): Promise<MembershipSummary[]> {
+    const own = this.memberships
+      .filter((membership) => membership.userId === userId)
+      .map((membership) => ({
+        organizationId: membership.organizationId,
+        organizationName: this.organizations.get(membership.organizationId)?.name ?? '',
+        role: membership.role,
+      }));
+    return Promise.resolve(own);
   }
 
   createWithOrganization(account: NewAccount): Promise<void> {

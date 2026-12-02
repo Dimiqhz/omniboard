@@ -67,13 +67,24 @@ async function seedMember(
   return { userId, role, accessToken, http: agentWithToken(api, accessToken) };
 }
 
+export interface WorkspacePlan {
+  readonly plan: 'free' | 'team' | 'business';
+  readonly seatCount: number;
+}
+
+/** A plan with no board limit and enough member seats, for specs that are not about billing. */
+const ROOMY_PLAN: WorkspacePlan = { plan: 'business', seatCount: 100 };
+
 /**
  * Creates a project in its own organization with an owner, isolating each spec file from the
  * others. The plan has generous limits unless the spec tests plan limits.
  */
-export async function seedWorkspace(api: FixtureApp): Promise<TestWorkspace> {
+export async function seedWorkspace(
+  api: FixtureApp,
+  plan: WorkspacePlan = ROOMY_PLAN,
+): Promise<TestWorkspace> {
   const organization = await api.prisma.organization.create({
-    data: { name: 'Организация', slug: `e2e-${randomUUID()}` },
+    data: { name: 'Организация', slug: `e2e-${randomUUID()}`, ...plan },
   });
   const project = await api.prisma.project.create({
     data: { organizationId: organization.id, key: 'E2E', name: 'Проект' },

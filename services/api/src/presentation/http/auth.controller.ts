@@ -17,16 +17,16 @@ import {
   ORGANIZATION_NAME_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  currentUserSchema,
+  currentUserProfileSchema,
   loginRequestSchema,
   registerRequestSchema,
   sessionResponseSchema,
-  type CurrentUser,
+  type CurrentUserProfile,
   type SessionResponse,
 } from '@omniboard/contracts';
 import type { Request, Response } from 'express';
 import type { OpenedSession, RefreshedSession } from '../../application/auth/auth-session.js';
-import { GetCurrentUserQuery } from '../../application/auth/get-current-user.query.js';
+import { GetCurrentUserProfileQuery } from '../../application/auth/get-current-user-profile.query.js';
 import { LoginCommand } from '../../application/auth/login.command.js';
 import { LogoutAllCommand } from '../../application/auth/logout-all.command.js';
 import { LogoutCommand } from '../../application/auth/logout.command.js';
@@ -272,15 +272,15 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'Текущий пользователь (Bearer)' })
-  @ApiJsonResult(HttpStatus.OK, currentUserSchema)
+  @ApiOperation({ summary: 'Текущий пользователь и его членства в организациях (Bearer)' })
+  @ApiJsonResult(HttpStatus.OK, currentUserProfileSchema)
   @ApiResponse({
     status: HttpStatus.UNAUTHORIZED,
     description: 'Access JWT нет или он недействителен',
   })
-  async getCurrentUser(@CurrentPrincipal() principal: Principal): Promise<CurrentUser> {
-    return this.queryBus.execute<GetCurrentUserQuery, CurrentUser>(
-      new GetCurrentUserQuery(principal.userId),
+  async getCurrentUser(@CurrentPrincipal() principal: Principal): Promise<CurrentUserProfile> {
+    return this.queryBus.execute<GetCurrentUserProfileQuery, CurrentUserProfile>(
+      new GetCurrentUserProfileQuery(principal.userId),
     );
   }
 

@@ -1,0 +1,33 @@
+h2 {
+  margin: 0 0 var(--ob-space-4);
+  font: var(--ob-font-heading-small);
+}
+
+.hint {
+  margin: 0 0 var(--ob-space-12);
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--ob-space-12);
+  max-width: 30rem;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-space-16);
+}
+
+.result {
+  margin: 0;
+  color: var(--ob-color-status-success);
+  font: var(--ob-font-body-strong);
+}

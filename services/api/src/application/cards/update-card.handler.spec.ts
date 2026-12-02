@@ -12,6 +12,7 @@ import { UpdateCardCommand } from './update-card.command.js';
 import { UpdateCardHandler } from './update-card.handler.js';
 
 const BOARD_ID = '33333333-3333-4333-8333-333333333333';
+const ACTOR_ID = '77777777-7777-4777-8777-777777777777';
 const OTHER_BOARD_ID = '44444444-4444-4444-8444-444444444444';
 const COLUMN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_COLUMN_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -42,6 +43,21 @@ function setup() {
 }
 
 describe('UpdateCardHandler', () => {
+  it('records the acting user as the actor of the updated event', async () => {
+    const { kit, handler } = setup();
+
+    await handler.execute(
+      new UpdateCardCommand(
+        BOARD_ID,
+        CARD_ID,
+        { title: 'Другое название', expectedVersion: 3 },
+        ACTOR_ID,
+      ),
+    );
+
+    expect(kit.store.cardEvents.map((event) => event.actorId)).toEqual([ACTOR_ID]);
+  });
+
   it('changes the title, bumps the version and returns the DTO', async () => {
     const { kit, handler } = setup();
     kit.clock.advanceMs(60_000);

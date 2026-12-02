@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { currentUserSchema, sessionResponseSchema } from '@omniboard/contracts';
+import { currentUserProfileSchema, sessionResponseSchema } from '@omniboard/contracts';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -401,9 +401,40 @@ describe('auth endpoints (e2e)', () => {
       const response = await me(session.accessToken);
 
       expect(response.status).toBe(200);
-      expect(currentUserSchema.parse(response.body)).toEqual(session.user);
+      const { memberships, ...identity } = currentUserProfileSchema.parse(response.body);
+      expect(identity).toEqual(session.user);
       expect(response.body).toMatchObject({ email: fields.email });
       expect(response.headers['cache-control']).toBe('no-store');
+      expect(memberships).toHaveLength(1);
+      expect(memberships[0]).toMatchObject({
+        organizationName: fields.organizationName,
+        role: 'owner',
+      });
+    });
+
+    it('lists only the memberships of the token owner', async () => {
+      const first = await registerAccount(api.server);
+      const second = await registerAccount(api.server);
+      const firstSession = sessionResponseSchema.parse(
+        (await postRefresh(api.server, first.cookie)).body,
+      );
+      const secondSession = sessionResponseSchema.parse(
+        (await postRefresh(api.server, second.cookie)).body,
+      );
+
+      const firstProfile = currentUserProfileSchema.parse(
+        (await me(firstSession.accessToken)).body,
+      );
+      const secondProfile = currentUserProfileSchema.parse(
+        (await me(secondSession.accessToken)).body,
+      );
+
+      expect(firstProfile.memberships).toHaveLength(1);
+      expect(secondProfile.memberships).toHaveLength(1);
+      expect(firstProfile.memberships[0]?.organizationName).toBe(first.fields.organizationName);
+      expect(secondProfile.memberships[0]?.organizationId).not.toBe(
+        firstProfile.memberships[0]?.organizationId,
+      );
     });
 
     it('rejects a token signed with another secret, for another audience, expired, or with alg none', async () => {

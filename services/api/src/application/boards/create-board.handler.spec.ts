@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BoardCreated } from '../../domain/board/board-created.event.js';
 import { BOARD_NAME_MAX_LENGTH } from '../../domain/board/board.js';
+import { PlanLimitExceededError } from '../../domain/errors/plan-limit-exceeded.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
 import { FIXED_CLOCK_START } from '../testing/fixed-clock.fake.js';
-import { TEST_PROJECT_ID, createKanbanTestKit } from '../testing/kanban-test-kit.fake.js';
+import {
+  TEST_BOARDS_ORGANIZATION_ID,
+  TEST_PROJECT_ID,
+  createKanbanTestKit,
+} from '../testing/kanban-test-kit.fake.js';
 import { SequentialIdGenerator } from '../testing/sequential-id-generator.fake.js';
 import { CreateBoardCommand } from './create-board.command.js';
 import { CreateBoardHandler } from './create-board.handler.js';
@@ -79,5 +84,100 @@ describe('CreateBoardHandler', () => {
 
     expect(kit.store.boards.size).toBe(0);
     expect(kit.eventBus.published).toEqual([]);
+  });
+
+  describe('plan limit', () => {
+    const OTHER_PROJECT_ID = '44444444-4444-4444-8444-444444444444';
+    const OTHER_ORGANIZATION_ID = '55555555-5555-4555-8555-555555555555';
+    const PLAN_START = new Date('2026-11-01T00:00:00.000Z');
+
+    function setupFreePlan() {
+      const context = setup();
+      context.kit.store.organizationPlans.set(TEST_BOARDS_ORGANIZATION_ID, {
+        plan: 'free',
+        seatCount: 5,
+        billingPeriodStart: PLAN_START,
+      });
+      return context;
+    }
+
+    async function createBoards(handler: CreateBoardHandler, count: number): Promise<void> {
+      for (let index = 0; index < count; index += 1) {
+        await handler.execute(new CreateBoardCommand(TEST_PROJECT_ID, `Доска ${String(index)}`));
+      }
+    }
+
+    it('lets the board at the limit of the plan through', async () => {
+      const { kit, handler } = setupFreePlan();
+
+      await createBoards(handler, 3);
+
+      expect(kit.store.boards.size).toBe(3);
+    });
+
+    it('refuses the board beyond the limit, stores nothing and publishes nothing', async () => {
+      const { kit, handler } = setupFreePlan();
+      await createBoards(handler, 3);
+      kit.eventBus.published.length = 0;
+
+      const refused = handler.execute(new CreateBoardCommand(TEST_PROJECT_ID, 'Четвёртая'));
+
+      await expect(refused).rejects.toThrow(PlanLimitExceededError);
+      await expect(refused).rejects.toMatchObject({ resource: 'boards', limit: 3, plan: 'free' });
+      expect(kit.store.boards.size).toBe(3);
+      expect(kit.eventBus.published).toEqual([]);
+    });
+
+    it('does not count an archived board', async () => {
+      const { kit, handler } = setupFreePlan();
+      await createBoards(handler, 3);
+      const [archivedId] = [...kit.store.boards.keys()];
+      kit.store.boards.delete(archivedId ?? '');
+
+      await expect(
+        handler.execute(new CreateBoardCommand(TEST_PROJECT_ID, 'Вместо архивной')),
+      ).resolves.toBeDefined();
+    });
+
+    it('does not count the boards of another organization', async () => {
+      const { kit, handler } = setupFreePlan();
+      kit.store.organizationOfProject.set(OTHER_PROJECT_ID, OTHER_ORGANIZATION_ID);
+      kit.store.organizationPlans.set(OTHER_ORGANIZATION_ID, {
+        plan: 'free',
+        seatCount: 5,
+        billingPeriodStart: PLAN_START,
+      });
+      for (let index = 0; index < 3; index += 1) {
+        await handler.execute(new CreateBoardCommand(OTHER_PROJECT_ID, `Чужая ${String(index)}`));
+      }
+
+      await expect(
+        handler.execute(new CreateBoardCommand(TEST_PROJECT_ID, 'Своя первая')),
+      ).resolves.toBeDefined();
+    });
+
+    it('never limits boards on a plan without a board limit', async () => {
+      const { kit, handler } = setup();
+
+      await createBoards(handler, 25);
+
+      expect(kit.store.boards.size).toBe(25);
+    });
+
+    it('locks the organization before it counts or inserts anything', async () => {
+      const { kit, handler } = setupFreePlan();
+
+      await handler.execute(new CreateBoardCommand(TEST_PROJECT_ID, 'Первая'));
+
+      expect(kit.store.lockLog).toEqual([`organization:${TEST_BOARDS_ORGANIZATION_ID}`]);
+    });
+
+    it('answers NotFound, not a plan error, for a project that does not exist', async () => {
+      const { handler } = setupFreePlan();
+
+      await expect(
+        handler.execute(new CreateBoardCommand('66666666-6666-4666-8666-666666666666', 'Доска')),
+      ).rejects.toThrow(NotFoundError);
+    });
   });
 });

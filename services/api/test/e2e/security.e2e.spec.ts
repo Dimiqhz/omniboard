@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import {
   CARD_TITLE_MAX_LENGTH,
   apiErrorBodySchema,
@@ -10,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorCodeOf } from './support/error-code.js';
 import { createApiTestApp, type ApiTestApp } from './support/create-api-test-app.js';
 import { createBoard, createCard, createColumn } from './support/kanban-requests.js';
+import { invitationsPath, membersPath, rolesPath, seedRole } from './support/access-fixtures.js';
 import { seedWorkspace, type TestMember } from './support/workspace-fixtures.js';
 
 const STACK_TRACE_MARKER = '    at ';
@@ -186,6 +190,73 @@ describe('API security regressions (e2e)', () => {
       expect(apiErrorBodySchema.parse(rejected?.body).error.code).toBe('WIP_LIMIT_EXCEEDED');
       const view = boardViewSchema.parse((await owner.http.get(`/boards/${board.id}`)).body);
       expect(view.cards.filter((card) => card.columnId === limited.id)).toHaveLength(2);
+    });
+  });
+
+  describe('C7: access management of an organization', () => {
+    const SOURCE_ROOT = fileURLToPath(new URL('../../src', import.meta.url));
+
+    function sourceFiles(directory: string): string[] {
+      return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) return entry.name === 'generated' ? [] : sourceFiles(path);
+        return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
+      });
+    }
+
+    it('lets an owner of another organization read or change nothing of this one', async () => {
+      const own = await seedWorkspace(api);
+      const stranger = (await seedWorkspace(api)).owner;
+      const roleId = await seedRole(api, own.organizationId, 'Закрытая', ['board:view']);
+      const invitation = await own.owner.http
+        .post(invitationsPath(own.organizationId))
+        .send({ email: `guest-${randomUUID()}@example.com`, role: 'viewer' });
+      const invitationId = (invitation.body as { invitation: { id: string } }).invitation.id;
+      const calls = [
+        stranger.http.get(membersPath(own.organizationId)),
+        stranger.http
+          .patch(membersPath(own.organizationId, `/${own.owner.userId}`))
+          .send({ role: 'viewer' }),
+        stranger.http.delete(membersPath(own.organizationId, `/${own.owner.userId}`)),
+        stranger.http.get(rolesPath(own.organizationId)),
+        stranger.http.patch(rolesPath(own.organizationId, `/${roleId}`)).send({ name: 'Моя' }),
+        stranger.http.delete(rolesPath(own.organizationId, `/${roleId}`)),
+        stranger.http.get(invitationsPath(own.organizationId)),
+        stranger.http.delete(invitationsPath(own.organizationId, `/${invitationId}`)),
+      ];
+
+      const responses = await Promise.all(calls);
+
+      for (const response of responses) {
+        expect(response.status).toBe(403);
+        expect(errorCodeOf(response.body)).toBe('FORBIDDEN');
+        expect(JSON.stringify(response.body)).not.toContain(own.owner.userId);
+      }
+      expect(
+        await api.prisma.membership.findUnique({
+          where: {
+            organizationId_userId: { organizationId: own.organizationId, userId: own.owner.userId },
+          },
+        }),
+      ).toMatchObject({ role: 'owner' });
+      expect(await api.prisma.organizationRole.count({ where: { id: roleId } })).toBe(1);
+      expect(await api.prisma.invitation.count({ where: { id: invitationId } })).toBe(1);
+    });
+
+    it('builds no query from text: no raw-SQL escape hatch in the sources', () => {
+      const offenders = sourceFiles(SOURCE_ROOT).filter((file) =>
+        /queryRawUnsafe|executeRawUnsafe|Prisma\.raw\b/.test(readFileSync(file, 'utf8')),
+      );
+
+      expect(offenders).toEqual([]);
+    });
+
+    it('takes no invitation token or id from Math.random', () => {
+      const offenders = sourceFiles(SOURCE_ROOT).filter((file) =>
+        readFileSync(file, 'utf8').includes('Math.random'),
+      );
+
+      expect(offenders).toEqual([]);
     });
   });
 });

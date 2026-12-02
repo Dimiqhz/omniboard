@@ -46,7 +46,7 @@ export class SendChatMessageHandler implements ICommandHandler<
   async execute(command: SendChatMessageCommand): Promise<ChatMessageDto> {
     const { principalId, channelId, request } = command;
     await this.enforceRateLimit(principalId);
-    await this.authorize.execute(principalId, { kind: 'channel', id: channelId }, 'chat:write');
+    await this.authorize.execute(principalId, { kind: 'channel', id: channelId }, 'chat:update');
     const channel = await this.store.findChannel(channelId);
     if (channel === null) throw new NotFoundError('Channel does not exist.');
 

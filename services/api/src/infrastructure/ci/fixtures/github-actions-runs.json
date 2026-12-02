@@ -1,0 +1,183 @@
+{
+  "total_count": 5,
+  "workflow_runs": [
+    {
+      "id": 9000005,
+      "name": "CI",
+      "node_id": "WFR_anon",
+      "head_branch": "feature/omni-142-login",
+      "head_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": ".github/workflows/ci.yml",
+      "display_title": "OMNI-142: добавить вход по SSO",
+      "run_number": 5,
+      "event": "push",
+      "status": "in_progress",
+      "conclusion": null,
+      "workflow_id": 1000,
+      "url": "https://api.github.com/repos/acme/app/actions/runs/9000005",
+      "html_url": "https://github.com/acme/app/actions/runs/9000005",
+      "created_at": "2026-12-01T09:50:00Z",
+      "run_started_at": "2026-12-01T09:50:00Z",
+      "updated_at": "2026-12-01T09:52:10Z",
+      "actor": {
+        "login": "dev-user",
+        "id": 1,
+        "type": "User"
+      },
+      "head_commit": {
+        "id": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "message": "OMNI-142: добавить вход по SSO\n\nПодробности в карточке.",
+        "author": {
+          "name": "Dev User",
+          "email": "dev@example.com"
+        }
+      },
+      "repository": {
+        "id": 1,
+        "full_name": "acme/app",
+        "private": true
+      }
+    },
+    {
+      "id": 9000004,
+      "name": "CI",
+      "node_id": "WFR_anon",
+      "head_branch": "main",
+      "head_sha": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": ".github/workflows/ci.yml",
+      "display_title": "chore: bump deps",
+      "run_number": 4,
+      "event": "push",
+      "status": "queued",
+      "conclusion": null,
+      "workflow_id": 1000,
+      "url": "https://api.github.com/repos/acme/app/actions/runs/9000004",
+      "html_url": "https://github.com/acme/app/actions/runs/9000004",
+      "created_at": "2026-12-01T09:40:00Z",
+      "run_started_at": "2026-12-01T09:40:00Z",
+      "updated_at": "2026-12-01T09:40:00Z",
+      "actor": {
+        "login": "dev-user",
+        "id": 1,
+        "type": "User"
+      },
+      "head_commit": {
+        "id": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "message": "chore: bump deps",
+        "author": {
+          "name": "Dev User",
+          "email": "dev@example.com"
+        }
+      },
+      "repository": {
+        "id": 1,
+        "full_name": "acme/app",
+        "private": true
+      }
+    },
+    {
+      "id": 9000003,
+      "name": "CI",
+      "node_id": "WFR_anon",
+      "head_branch": "main",
+      "head_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": ".github/workflows/ci.yml",
+      "display_title": "Merge pull request #12 from acme/fix/omni-7-wip",
+      "run_number": 3,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "workflow_id": 1000,
+      "url": "https://api.github.com/repos/acme/app/actions/runs/9000003",
+      "html_url": "https://github.com/acme/app/actions/runs/9000003",
+      "created_at": "2026-12-01T08:00:00Z",
+      "run_started_at": "2026-12-01T08:00:00Z",
+      "updated_at": "2026-12-01T08:03:25Z",
+      "actor": {
+        "login": "dev-user",
+        "id": 1,
+        "type": "User"
+      },
+      "head_commit": {
+        "id": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "message": "Merge pull request #12 from acme/fix/omni-7-wip",
+        "author": {
+          "name": "Dev User",
+          "email": "dev@example.com"
+        }
+      },
+      "repository": {
+        "id": 1,
+        "full_name": "acme/app",
+        "private": true
+      }
+    },
+    {
+      "id": 9000002,
+      "name": "CI",
+      "node_id": "WFR_anon",
+      "head_branch": "fix/OMNI-7-wip-badge",
+      "head_sha": "d1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": ".github/workflows/ci.yml",
+      "display_title": "fix: пересчитать WIP",
+      "run_number": 2,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "workflow_id": 1000,
+      "url": "https://api.github.com/repos/acme/app/actions/runs/9000002",
+      "html_url": "https://github.com/acme/app/actions/runs/9000002",
+      "created_at": "2026-11-30T17:00:00Z",
+      "run_started_at": "2026-11-30T17:00:00Z",
+      "updated_at": "2026-11-30T17:01:40Z",
+      "actor": {
+        "login": "dev-user",
+        "id": 1,
+        "type": "User"
+      },
+      "head_commit": {
+        "id": "d1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "message": "fix: пересчитать WIP",
+        "author": {
+          "name": "Dev User",
+          "email": "dev@example.com"
+        }
+      },
+      "repository": {
+        "id": 1,
+        "full_name": "acme/app",
+        "private": true
+      }
+    },
+    {
+      "id": 9000001,
+      "name": "CI",
+      "node_id": "WFR_anon",
+      "head_branch": "feature/x",
+      "head_sha": "e1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": ".github/workflows/ci.yml",
+      "display_title": "WIP: spike",
+      "run_number": 1,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "workflow_id": 1000,
+      "url": "https://api.github.com/repos/acme/app/actions/runs/9000001",
+      "html_url": "https://evil.example/phish",
+      "created_at": "2026-11-30T12:00:00Z",
+      "run_started_at": "2026-11-30T12:00:00Z",
+      "updated_at": "2026-11-30T12:00:30Z",
+      "actor": {
+        "login": "dev-user",
+        "id": 1,
+        "type": "User"
+      },
+      "head_commit": null,
+      "repository": {
+        "id": 1,
+        "full_name": "acme/app",
+        "private": true
+      }
+    }
+  ]
+}

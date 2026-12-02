@@ -83,6 +83,15 @@ describe('authInterceptor', () => {
     await response;
   });
 
+  it('отправляет токен на GET /auth/me: профиль отдаётся только по access-токену', async () => {
+    const response = firstValueFrom(client.get(`${API}/auth/me`));
+
+    const request = http.expectOne(`${API}/auth/me`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer access-1');
+    request.flush({});
+    await response;
+  });
+
   it('401: обновляет сессию и один раз повторяет запрос с новым токеном', async () => {
     const response = firstValueFrom(client.get(USERS_URL));
     http.expectOne(USERS_URL).flush({}, UNAUTHORIZED);

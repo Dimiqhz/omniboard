@@ -1,0 +1,18 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-space-4);
+  min-width: 22.5rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--ob-color-text-muted);
+  font: var(--ob-font-caption);
+}
+
+.error {
+  margin: var(--ob-space-8) 0 0;
+  color: var(--ob-color-status-danger);
+  font: var(--ob-font-body);
+}

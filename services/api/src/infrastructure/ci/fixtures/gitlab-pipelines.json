@@ -1,0 +1,54 @@
+[
+  {
+    "id": 5004,
+    "iid": 4,
+    "project_id": 77,
+    "status": "running",
+    "source": "push",
+    "ref": "feature/OMNI-142-login",
+    "sha": "f1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "name": null,
+    "web_url": "https://gitlab.example.com/acme/platform/api/-/pipelines/5004",
+    "created_at": "2026-12-01T09:00:00.000Z",
+    "updated_at": "2026-12-01T09:10:00.000Z"
+  },
+  {
+    "id": 5003,
+    "iid": 3,
+    "project_id": 77,
+    "status": "success",
+    "source": "push",
+    "ref": "main",
+    "sha": "f2b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "name": null,
+    "web_url": "https://gitlab.example.com/acme/platform/api/-/pipelines/5003",
+    "created_at": "2026-12-01T09:00:00.000Z",
+    "updated_at": "2026-12-01T09:10:00.000Z"
+  },
+  {
+    "id": 5002,
+    "iid": 2,
+    "project_id": 77,
+    "status": "failed",
+    "source": "push",
+    "ref": "fix/omni-7-wip",
+    "sha": "f3b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "name": null,
+    "web_url": "https://gitlab.example.com/acme/platform/api/-/pipelines/5002",
+    "created_at": "2026-12-01T09:00:00.000Z",
+    "updated_at": "2026-12-01T09:10:00.000Z"
+  },
+  {
+    "id": 5001,
+    "iid": 1,
+    "project_id": 77,
+    "status": "manual",
+    "source": "push",
+    "ref": "main",
+    "sha": "f4b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "name": null,
+    "web_url": "http://gitlab.example.com/acme/platform/api/-/pipelines/5001",
+    "created_at": "2026-12-01T09:00:00.000Z",
+    "updated_at": "2026-12-01T09:10:00.000Z"
+  }
+]

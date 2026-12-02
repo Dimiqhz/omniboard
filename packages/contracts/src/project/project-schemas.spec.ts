@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createProjectRequestSchema } from './create-project-request.js';
 import {
   PROJECT_MEMBERS_MAX,
   projectMemberSchema,
@@ -55,5 +56,40 @@ describe('projectSummarySchema', () => {
   it('bounds the list of projects', () => {
     const items = Array.from({ length: PROJECTS_MAX + 1 }, () => project);
     expect(projectListResponseSchema.safeParse({ items }).success).toBe(false);
+  });
+});
+
+describe('createProjectRequestSchema', () => {
+  it('accepts a name and a key of 2 to 10 capital Latin letters', () => {
+    expect(createProjectRequestSchema.parse({ name: ' Платформа ', key: 'PLATFORM' })).toEqual({
+      name: 'Платформа',
+      key: 'PLATFORM',
+    });
+  });
+
+  it.each(['A', 'ABCDEFGHIJK', 'omni', 'OM1', 'ОМНИ', 'OM-NI', ''])('refuses the key %j', (key) => {
+    expect(createProjectRequestSchema.safeParse({ name: 'Платформа', key }).success).toBe(false);
+  });
+
+  it('refuses an empty name and an unknown field', () => {
+    expect(createProjectRequestSchema.safeParse({ name: '  ', key: 'OMNI' }).success).toBe(false);
+    expect(
+      createProjectRequestSchema.safeParse({ name: 'Платформа', key: 'OMNI', role: 'owner' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('takes an optional organization id that must be a UUID', () => {
+    expect(
+      createProjectRequestSchema.safeParse({ name: 'Платформа', key: 'OMNI', organizationId: id })
+        .success,
+    ).toBe(true);
+    expect(
+      createProjectRequestSchema.safeParse({
+        name: 'Платформа',
+        key: 'OMNI',
+        organizationId: 'x',
+      }).success,
+    ).toBe(false);
   });
 });

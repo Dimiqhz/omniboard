@@ -1,0 +1,32 @@
+.fields {
+  display: grid;
+  gap: var(--ob-space-8);
+  min-width: 22.5rem;
+}
+
+.note {
+  margin: 0 0 var(--ob-space-12);
+  color: var(--ob-color-text-muted);
+  max-width: 26.25rem;
+}
+
+.link {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--ob-space-8) var(--ob-space-12);
+  border: 1px solid var(--ob-color-border-default);
+  border-radius: var(--ob-radius-2);
+  background: var(--ob-color-bg-sunken);
+  color: var(--ob-color-text-primary);
+  font: var(--ob-font-mono-label);
+}
+
+.ok {
+  margin: var(--ob-space-8) 0 0;
+  color: var(--ob-color-status-success);
+}
+
+.error {
+  margin: 0;
+  color: var(--ob-color-status-danger);
+}

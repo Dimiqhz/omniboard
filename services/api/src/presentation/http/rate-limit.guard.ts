@@ -13,7 +13,7 @@ import { RATE_LIMITER, type RateLimiter } from '../../application/auth/rate-limi
 import { RateLimitedError } from '../../domain/errors/rate-limited.error.js';
 import { APP_CONFIG, type AppConfig } from '../../infrastructure/config/app-config.js';
 
-export type RateLimitScope = 'login' | 'register' | 'health';
+export type RateLimitScope = 'login' | 'register' | 'health' | 'invite' | 'webhook';
 
 interface RateLimitPolicy {
   readonly keyPrefix: string;
@@ -46,6 +46,18 @@ const POLICIES: Readonly<Record<RateLimitScope, RateLimitPolicy>> = {
     keyPrefix: 'register:ip',
     limit: (config) => config.loginLimitPerIp,
     windowSeconds: (config) => config.loginLimitWindowSeconds,
+    isFailOpen: false,
+  },
+  invite: {
+    keyPrefix: 'invite:ip',
+    limit: (config) => config.loginLimitPerIp,
+    windowSeconds: (config) => config.loginLimitWindowSeconds,
+    isFailOpen: false,
+  },
+  webhook: {
+    keyPrefix: 'webhook:ip',
+    limit: (config) => config.webhookLimitPerMinute,
+    windowSeconds: () => SECONDS_PER_MINUTE,
     isFailOpen: false,
   },
   health: {

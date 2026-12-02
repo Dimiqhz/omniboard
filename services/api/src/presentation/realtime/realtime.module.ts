@@ -9,6 +9,7 @@ import {
 } from './realtime-limits.js';
 import { ChatEventBroadcaster } from './chat-event-broadcaster.js';
 import { ChatIntents } from './chat-intents.js';
+import { MemberAccessRevoker } from './member-access-revoker.js';
 import { RealtimeEventBroadcaster } from './realtime-event-broadcaster.js';
 import { RealtimeGateway } from './realtime.gateway.js';
 
@@ -21,6 +22,7 @@ const systemClock: Clock = { now: () => new Date() };
     RealtimeEventBroadcaster,
     ChatEventBroadcaster,
     ChatIntents,
+    MemberAccessRevoker,
     AuthorizeAction,
     { provide: CLOCK, useValue: systemClock },
     {

@@ -1,11 +1,22 @@
 import type { MembershipRole } from '../membership/membership-role.js';
 import { PERMISSIONS, type Permission } from './permission.js';
 
+/**
+ * Permissions of the system roles. A member can change the board, canvas and chat; a viewer can
+ * only view them.
+ */
 export const ROLE_PERMISSIONS: Readonly<Record<MembershipRole, readonly Permission[]>> = {
   owner: PERMISSIONS,
   admin: PERMISSIONS,
-  member: ['board:read', 'card:write', 'chat:read', 'chat:write'],
-  viewer: ['board:read', 'chat:read'],
+  member: [
+    'board:view',
+    'board:update',
+    'canvas:view',
+    'canvas:update',
+    'chat:view',
+    'chat:update',
+  ],
+  viewer: ['board:view', 'canvas:view', 'chat:view'],
 };
 
 export function hasPermission(role: MembershipRole, permission: Permission): boolean {

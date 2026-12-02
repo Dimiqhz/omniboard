@@ -1,14 +1,15 @@
 import type { Board } from '../domain/board/board.js';
 import type { Card } from '../domain/card/card.js';
 import type { Column } from '../domain/column/column.js';
+import type { Project } from '../domain/project/project.js';
+import type { OrganizationPlanRecord } from './billing/organization-plan.js';
+import type { BoardUsageReader } from './billing/plan-usage.port.js';
 
 /**
  * Repository lookups see non-archived rows only; "delete" means archiving (`archived_at`), so rank
  * uniqueness and counters cover non-archived rows.
  */
 export interface BoardRepository {
-  projectExists(projectId: string): Promise<boolean>;
-
   findById(boardId: string): Promise<Board | null>;
 
   /**
@@ -100,7 +101,31 @@ export interface CardEventRepository {
   append(event: CardEventRecord): Promise<void>;
 }
 
+export interface ProjectOrganizationPlan extends OrganizationPlanRecord {
+  readonly organizationId: string;
+}
+
+export interface ProjectOrganizations {
+  /**
+   * Locks the row of the organization owning the project until the transaction ends and returns its
+   * purchased plan, or `null` if there is no such project. Must be taken before any board row lock.
+   */
+  lockByProject(projectId: string): Promise<ProjectOrganizationPlan | null>;
+
+  lockById(organizationId: string): Promise<ProjectOrganizationPlan | null>;
+}
+
+/** Projects of an organization; call `existsByKey` under the organization row lock. */
+export interface ProjectRepository {
+  existsByKey(organizationId: string, key: string): Promise<boolean>;
+
+  insert(project: Project): Promise<void>;
+}
+
 export interface KanbanRepositories {
+  readonly organizations: ProjectOrganizations;
+  readonly usage: BoardUsageReader;
+  readonly projects: ProjectRepository;
   readonly boards: BoardRepository;
   readonly columns: ColumnRepository;
   readonly cards: CardRepository;

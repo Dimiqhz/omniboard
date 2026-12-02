@@ -59,7 +59,7 @@ export class ChatIntents {
     await this.authorize.execute(
       socket.data.userId,
       { kind: 'channel', id: channelId },
-      'chat:write',
+      'chat:update',
     );
     emitServerEvent(socket.to(room), 'chat.typing', {
       v,

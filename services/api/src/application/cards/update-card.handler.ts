@@ -21,7 +21,7 @@ export class UpdateCardHandler implements ICommandHandler<UpdateCardCommand, Car
   ) {}
 
   async execute(command: UpdateCardCommand): Promise<CardDto> {
-    const { boardId, cardId, request } = command;
+    const { boardId, cardId, request, actorId } = command;
     await assertAssigneeAllowed(this.assignees, boardId, request.assigneeId);
     const { card, events } = await this.unitOfWork.run(async ({ cards, cardEvents }) => {
       const current = await cards.findById(boardId, cardId);
@@ -47,7 +47,7 @@ export class UpdateCardHandler implements ICommandHandler<UpdateCardCommand, Car
           type: 'updated',
           fromColumnId: null,
           toColumnId: null,
-          actorId: null,
+          actorId,
           changedFields: event.changedFields,
           occurredAt: now,
         });

@@ -1,0 +1,30 @@
+{
+  "id": 5003,
+  "iid": 3,
+  "project_id": 77,
+  "status": "success",
+  "source": "push",
+  "ref": "x",
+  "sha": "ffffffffffffffffffffffffffffffffffffffff",
+  "before_sha": "0000000000000000000000000000000000000000",
+  "tag": false,
+  "yaml_errors": null,
+  "user": {
+    "id": 3,
+    "username": "dev-user",
+    "name": "Dev User",
+    "avatar_url": "https://gitlab.example.com/uploads/avatar.png"
+  },
+  "created_at": "2026-12-01T09:00:00.000Z",
+  "updated_at": "2026-12-01T09:10:00.000Z",
+  "started_at": "2026-12-01T09:01:00.000Z",
+  "finished_at": "2026-12-01T09:05:00.000Z",
+  "committed_at": null,
+  "duration": 212,
+  "queued_duration": 2.5,
+  "coverage": null,
+  "web_url": "https://gitlab.example.com/x",
+  "detailed_status": {
+    "icon": "status_success"
+  }
+}

@@ -75,7 +75,7 @@ describe('ListProjectMembersHandler', () => {
 
   it('lets a failure of the access check through instead of reading as not found', async () => {
     const resolver = new InMemoryResourceScopeResolver();
-    resolver.findMemberRole = () => Promise.reject(new Error('database down'));
+    resolver.findMemberPermissions = () => Promise.reject(new Error('database down'));
     const handler = new ListProjectMembersHandler(
       new AuthorizeAction(resolver),
       new InMemoryProjectReadModel(),

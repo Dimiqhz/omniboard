@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { displayNameSchema } from '../auth/current-user.js';
 import { cardSchema } from '../card/card.js';

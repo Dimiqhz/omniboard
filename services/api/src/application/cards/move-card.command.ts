@@ -6,5 +6,10 @@ export class MoveCardCommand implements ICommand {
     readonly boardId: string,
     readonly cardId: string,
     readonly request: MoveCardRequest,
+    /**
+     * The acting user, written to card history; `null` only for callers without a principal (seeds,
+     * tests).
+     */
+    readonly actorId: string | null = null,
   ) {}
 }

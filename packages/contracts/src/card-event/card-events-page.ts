@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { cardEventSchema } from './card-event.js';
 import { cardHistoryCursorSchema } from './card-history-query.js';

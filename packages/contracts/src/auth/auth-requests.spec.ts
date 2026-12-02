@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { MEMBERSHIPS_MAX_COUNT, currentUserProfileSchema } from './current-user-profile.js';
 import { currentUserSchema } from './current-user.js';
 import { loginRequestSchema } from './login-request.js';
 import { registerRequestSchema } from './register-request.js';
@@ -191,6 +192,61 @@ describe('currentUserSchema', () => {
 
   it('rejects a non-uuid id', () => {
     expect(currentUserSchema.safeParse({ ...user, id: '42' }).success).toBe(false);
+  });
+});
+
+describe('currentUserProfileSchema', () => {
+  const organizationId = '5a1e0c3d-9b7f-4c2a-8d41-3f6e7a9b0c12';
+  const profile = {
+    id: userId,
+    email: 'anna@example.com',
+    displayName: 'Анна',
+    memberships: [{ organizationId, organizationName: 'Северный контур', role: 'owner' }],
+  };
+
+  it('accepts a user with memberships and with none', () => {
+    expect(currentUserProfileSchema.parse(profile)).toEqual(profile);
+    expect(currentUserProfileSchema.parse({ ...profile, memberships: [] }).memberships).toEqual([]);
+  });
+
+  it('rejects a profile without the memberships list', () => {
+    expect(currentUserProfileSchema.safeParse(omitKey(profile, 'memberships')).success).toBe(false);
+  });
+
+  it('rejects an unknown role and an unknown membership field', () => {
+    const [membership] = profile.memberships;
+    expect(
+      currentUserProfileSchema.safeParse({
+        ...profile,
+        memberships: [{ ...membership, role: 'root' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      currentUserProfileSchema.safeParse({
+        ...profile,
+        memberships: [{ ...membership, customRoleId: 'x' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects a non-uuid organization id and an empty organization name', () => {
+    const [membership] = profile.memberships;
+    for (const broken of [{ organizationId: '42' }, { organizationName: '  ' }]) {
+      expect(
+        currentUserProfileSchema.safeParse({
+          ...profile,
+          memberships: [{ ...membership, ...broken }],
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it('bounds the list', () => {
+    const [membership] = profile.memberships;
+    const tooMany = Array.from({ length: MEMBERSHIPS_MAX_COUNT + 1 }, () => membership);
+    expect(currentUserProfileSchema.safeParse({ ...profile, memberships: tooMany }).success).toBe(
+      false,
+    );
   });
 });
 

@@ -1,6 +1,33 @@
 @let state = session.state();
 @if (state.status === 'authenticated') {
-  <app-shell />
+  @switch (organization.status()) {
+    @case ('ready') {
+      <app-shell />
+    }
+    @case ('empty') {
+      <main class="gate">
+        <h1 class="ob-sr-only">OmniBoard — администрирование</h1>
+        <p role="status">
+          Вы не состоите ни в одной организации. Попросите владельца прислать приглашение.
+        </p>
+      </main>
+    }
+    @case ('failed') {
+      <main class="gate">
+        <h1 class="ob-sr-only">OmniBoard — администрирование</h1>
+        <div role="alert" class="gate__error">
+          <p>Не удалось загрузить организации. Проверьте соединение и повторите попытку.</p>
+          <button mat-flat-button type="button" (click)="organization.load()">Повторить</button>
+        </div>
+      </main>
+    }
+    @default {
+      <main class="gate">
+        <h1 class="ob-sr-only">OmniBoard — администрирование</h1>
+        <p role="status">Загружаем организации…</p>
+      </main>
+    }
+  }
 } @else {
   <main class="gate">
     <h1 class="ob-sr-only">OmniBoard — администрирование</h1>

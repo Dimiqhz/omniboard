@@ -44,6 +44,11 @@
   font: var(--ob-font-title);
 }
 
+.ob-board-message__action {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
 .ob-board-message__error {
   display: flex;
   flex-direction: column;

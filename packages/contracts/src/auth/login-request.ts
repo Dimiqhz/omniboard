@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { emailSchema } from './current-user.js';
 import { PASSWORD_MAX_LENGTH } from './register-request.js';

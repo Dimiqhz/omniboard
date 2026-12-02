@@ -1,10 +1,12 @@
 import {
   boardViewSchema,
   cardSchema,
+  currentUserProfileSchema,
   projectListResponseSchema,
   projectMembersResponseSchema,
   type Card,
   type CreateCardRequest,
+  type MembershipSummary,
   type MoveCardRequest,
   type ProjectMember,
   type ProjectSummary,
@@ -33,6 +35,11 @@ export const boardApi = api.injectEndpoints({
     listProjects: build.query<ProjectSummary[], void>({
       query: () => '/projects',
       transformResponse: (raw: unknown) => projectListResponseSchema.parse(raw).items,
+    }),
+    // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+    listMemberships: build.query<MembershipSummary[], void>({
+      query: () => '/auth/me',
+      transformResponse: (raw: unknown) => currentUserProfileSchema.parse(raw).memberships,
     }),
     listProjectMembers: build.query<ProjectMember[], string>({
       query: (projectId) => `/projects/${projectId}/members`,
@@ -150,5 +157,10 @@ export const cardsApi = boardApi.injectEndpoints({
   }),
 });
 
-export const { useListProjectsQuery, useListProjectMembersQuery, useGetBoardQuery } = boardApi;
+export const {
+  useListProjectsQuery,
+  useListMembershipsQuery,
+  useListProjectMembersQuery,
+  useGetBoardQuery,
+} = boardApi;
 export const { useCreateCardMutation, useUpdateCardMutation, useMoveCardMutation } = cardsApi;

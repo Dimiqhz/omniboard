@@ -17,6 +17,7 @@ const CONFIG = parseAppConfig({
   LOGIN_LIMIT_PER_IP: '5',
   LOGIN_LIMIT_WINDOW_SECONDS: '600',
   HEALTH_LIMIT_PER_MINUTE: '7',
+  WEBHOOK_LIMIT_PER_MINUTE: '11',
 });
 
 interface ConsumeCall {
@@ -48,6 +49,12 @@ class Routes {
   @RateLimit('health')
   health(): void {}
 
+  @RateLimit('invite')
+  invite(): void {}
+
+  @RateLimit('webhook')
+  webhook(): void {}
+
   unlimited(): void {}
 }
 
@@ -63,6 +70,8 @@ const handlers: Readonly<Record<RateLimitScope | 'none', () => void>> = {
   login: handlerOf('login'),
   register: handlerOf('register'),
   health: handlerOf('health'),
+  invite: handlerOf('invite'),
+  webhook: handlerOf('webhook'),
   none: handlerOf('unlimited'),
 };
 
@@ -111,6 +120,26 @@ describe('RateLimitGuard', () => {
     ]);
   });
 
+  it('counts invitations and role-name checks per address against LOGIN_LIMIT_PER_IP, apart from sign-ins', async () => {
+    const { guard, limiter } = guardWith(ALLOWED);
+
+    await guard.canActivate(contextFor('invite', '198.51.100.1'));
+
+    expect(limiter.calls).toEqual([
+      { key: 'invite:ip:198.51.100.1', limit: 5, windowSeconds: 600 },
+    ]);
+  });
+
+  it('counts webhooks per address against WEBHOOK_LIMIT_PER_MINUTE in a 60-second window', async () => {
+    const { guard, limiter } = guardWith(ALLOWED);
+
+    await guard.canActivate(contextFor('webhook', '198.51.100.1'));
+
+    expect(limiter.calls).toEqual([
+      { key: 'webhook:ip:198.51.100.1', limit: 11, windowSeconds: 60 },
+    ]);
+  });
+
   it('keeps the sign-in gate above the ceiling of the login handler, so the handler refuses first', async () => {
     const { guard, limiter } = guardWith(ALLOWED);
 
@@ -120,7 +149,7 @@ describe('RateLimitGuard', () => {
     expect(limiter.calls[0]?.key).toBe('login-gate:ip:198.51.100.1');
   });
 
-  it.each(['login', 'register', 'health'] as const)(
+  it.each(['login', 'register', 'health', 'invite', 'webhook'] as const)(
     'throws RateLimitedError with the wait of the limiter for %s',
     async (scope) => {
       const { guard } = guardWith(DENIED);
@@ -134,7 +163,7 @@ describe('RateLimitGuard', () => {
     },
   );
 
-  it.each(['login', 'register'] as const)(
+  it.each(['login', 'register', 'invite', 'webhook'] as const)(
     'fails closed for %s: a broken limiter is a 503',
     async (scope) => {
       const { guard } = guardWith(new Error('connect ECONNREFUSED redis://:secret@10.0.0.5:6379'));

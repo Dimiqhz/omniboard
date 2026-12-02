@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const CARD_HISTORY_DEFAULT_LIMIT = 50;
 export const CARD_HISTORY_MAX_LIMIT = 100;

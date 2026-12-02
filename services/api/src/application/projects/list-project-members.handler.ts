@@ -31,7 +31,7 @@ export class ListProjectMembersHandler implements IQueryHandler<
       await this.authorize.execute(
         query.principalId,
         { kind: 'project', id: query.projectId },
-        'board:read',
+        'board:view',
       );
     } catch (error) {
       if (error instanceof ForbiddenError) throw new NotFoundError('Project does not exist.');

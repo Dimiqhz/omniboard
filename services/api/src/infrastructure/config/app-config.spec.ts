@@ -37,7 +37,70 @@ describe('parseAppConfig', () => {
       loginLimitPerEmail: 10,
       loginLimitWindowSeconds: 900,
       healthLimitPerMinute: 60,
+      webhookLimitPerMinute: 120,
+      gitlabBaseUrl: 'https://gitlab.com',
+      ciAllowedOwners: [],
     });
+  });
+
+  it('leaves the CI provider keys unset by default', () => {
+    expect(parseAppConfig(validEnv)).toMatchObject({
+      githubToken: undefined,
+      gitlabToken: undefined,
+      githubWebhookSecret: undefined,
+      gitlabWebhookToken: undefined,
+    });
+  });
+
+  it('reads the CI owner allow-list in lower case, without blanks and repeats', () => {
+    const config = parseAppConfig({
+      ...validEnv,
+      CI_ALLOWED_OWNERS: ' Acme, acme ,,Platform.Team ',
+    });
+
+    expect(config.ciAllowedOwners).toEqual(['acme', 'platform.team']);
+  });
+
+  it('starts with an empty CI owner allow-list', () => {
+    expect(parseAppConfig(validEnv).ciAllowedOwners).toEqual([]);
+  });
+
+  it('reads the CI provider keys and treats an empty value as not set', () => {
+    const config = parseAppConfig({
+      ...validEnv,
+      GITHUB_TOKEN: 'ghp_placeholder',
+      GITLAB_TOKEN: '',
+      GITLAB_BASE_URL: 'https://git.example.com/gitlab/',
+      GITHUB_WEBHOOK_SECRET: 'a-github-secret-of-16+',
+      GITLAB_WEBHOOK_TOKEN: '',
+      WEBHOOK_LIMIT_PER_MINUTE: '9',
+    });
+
+    expect(config).toMatchObject({
+      githubToken: 'ghp_placeholder',
+      gitlabToken: undefined,
+      gitlabBaseUrl: 'https://git.example.com/gitlab',
+      githubWebhookSecret: 'a-github-secret-of-16+',
+      gitlabWebhookToken: undefined,
+      webhookLimitPerMinute: 9,
+    });
+  });
+
+  it.each([
+    ['a plain http GitLab address', 'GITLAB_BASE_URL', 'http://gitlab.example.com'],
+    ['a GitLab address with credentials', 'GITLAB_BASE_URL', 'https://user:pw@gitlab.example.com'],
+    ['a GitLab address with a query', 'GITLAB_BASE_URL', 'https://gitlab.example.com/?x=1'],
+    ['a GitLab address with a fragment', 'GITLAB_BASE_URL', 'https://gitlab.example.com/#x'],
+    ['a GitLab address that is not a URL', 'GITLAB_BASE_URL', 'gitlab.example.com'],
+    ['a GitHub webhook secret under 16 characters', 'GITHUB_WEBHOOK_SECRET', 'short'],
+    ['a GitLab webhook token under 16 characters', 'GITLAB_WEBHOOK_TOKEN', 'short'],
+    ['a zero webhook limit', 'WEBHOOK_LIMIT_PER_MINUTE', '0'],
+    ['a CI owner with a slash', 'CI_ALLOWED_OWNERS', 'acme/app'],
+  ])('rejects %s, naming the key and never the value', (_label, key, value) => {
+    const error = configError({ ...validEnv, [key]: value });
+
+    expect(error.invalidKeys).toEqual([key]);
+    expect(error.message).not.toContain(value);
   });
 
   it('reads the explicit limits and the proxy hop count', () => {

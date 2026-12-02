@@ -3,11 +3,13 @@ import type { Card } from '../../domain/card/card.js';
 import type { Column } from '../../domain/column/column.js';
 import { VersionConflictError } from '../../domain/errors/version-conflict.error.js';
 import type {
+  ProjectOrganizations,
   BoardRepository,
   CardEventRepository,
   CardRepository,
   ColumnRepository,
   KanbanRepositories,
+  ProjectRepository,
 } from '../kanban-unit-of-work.port.js';
 import { compareRanks, type InMemoryKanbanStore } from './in-memory-kanban-store.fake.js';
 
@@ -39,9 +41,9 @@ function assertColumnRankFree(store: InMemoryKanbanStore, column: Column): void 
 
 function boardRepository(store: InMemoryKanbanStore): BoardRepository {
   return {
-    projectExists: (projectId) => Promise.resolve(store.projectIds.has(projectId)),
     findById: (boardId) => Promise.resolve(store.boards.get(boardId) ?? null),
     findByIdForUpdate: (boardId) => {
+      store.lockLog.push(`board:${boardId}`);
       store.lockedBoardIds.push(boardId);
       return Promise.resolve(store.boards.get(boardId) ?? null);
     },
@@ -159,8 +161,49 @@ function cardEventRepository(store: InMemoryKanbanStore): CardEventRepository {
   };
 }
 
+function projectOrganizations(store: InMemoryKanbanStore): ProjectOrganizations {
+  return {
+    lockByProject: (projectId) => {
+      const organizationId = store.organizationOfProject.get(projectId);
+      const plan =
+        organizationId === undefined ? undefined : store.organizationPlans.get(organizationId);
+      if (organizationId === undefined || plan === undefined) return Promise.resolve(null);
+      store.lockLog.push(`organization:${organizationId}`);
+      return Promise.resolve({ organizationId, ...plan });
+    },
+    lockById: (organizationId) => {
+      const plan = store.organizationPlans.get(organizationId);
+      if (plan === undefined) return Promise.resolve(null);
+      store.lockLog.push(`organization:${organizationId}`);
+      return Promise.resolve({ organizationId, ...plan });
+    },
+  };
+}
+
+function projectRepository(store: InMemoryKanbanStore): ProjectRepository {
+  return {
+    existsByKey: (organizationId, key) =>
+      Promise.resolve(
+        [...store.projects.values()].some(
+          (project) => project.organizationId === organizationId && project.key === key,
+        ),
+      ),
+    insert: (project) => {
+      store.projects.set(project.id, project);
+      store.projectKeys.set(project.id, project.key);
+      store.organizationOfProject.set(project.id, project.organizationId);
+      return Promise.resolve();
+    },
+  };
+}
+
 export function createInMemoryRepositories(store: InMemoryKanbanStore): KanbanRepositories {
   return {
+    organizations: projectOrganizations(store),
+    usage: {
+      countBoards: (organizationId) => Promise.resolve(store.countBoardsOf(organizationId)),
+    },
+    projects: projectRepository(store),
     boards: boardRepository(store),
     columns: columnRepository(store),
     cards: cardRepository(store),

@@ -29,7 +29,7 @@ export class ColumnsController {
   constructor(private readonly commandBus: CommandBus) {}
 
   @Post()
-  @RequirePermission('board:manage')
+  @RequirePermission('board:create')
   @ApiOperation({ summary: 'Создать колонку' })
   @ApiJsonBody(createColumnRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, columnSchema)
@@ -50,7 +50,7 @@ export class ColumnsController {
   }
 
   @Patch(':columnId')
-  @RequirePermission('board:manage')
+  @RequirePermission('board:update')
   @ApiOperation({ summary: 'Изменить название или WIP-лимит колонки' })
   @ApiJsonBody(updateColumnRequestSchema)
   @ApiJsonResult(HttpStatus.OK, columnSchema)
@@ -72,7 +72,7 @@ export class ColumnsController {
   }
 
   @Delete(':columnId')
-  @RequirePermission('board:manage')
+  @RequirePermission('board:delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Архивировать пустую колонку' })
   @ApiNoContentResponse({ description: 'Колонка заархивирована' })

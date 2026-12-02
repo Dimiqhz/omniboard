@@ -1,0 +1,98 @@
+<header class="page-head">
+  <h1>Проекты</h1>
+  <span class="muted">Ключ проекта попадает в номера карточек, например OMNI-142</span>
+</header>
+
+<section class="create" aria-labelledby="create-project-title">
+  <h2 id="create-project-title">Создать проект</h2>
+  @if (created(); as project) {
+    <div class="done" role="status">
+      <p>
+        Проект <strong>{{ project.name }}</strong> создан: доска «{{ project.boards[0]?.name }}» с
+        колонками Бэклог, В работе, Ревью, Готово.
+      </p>
+      <div class="actions">
+        @if (createdBoardLink(); as link) {
+          <a mat-flat-button [href]="link">Открыть доску в workspace</a>
+        }
+        <button mat-stroked-button type="button" (click)="dismissCreated()">
+          Создать ещё один
+        </button>
+      </div>
+    </div>
+  } @else {
+    <form class="fields" [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field>
+        <mat-label>Название</mat-label>
+        <input matInput formControlName="name" autocomplete="off" [maxlength]="nameMaxLength" />
+        @if (form.controls.name.hasError('required')) {
+          <mat-error>Укажите название проекта</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Ключ</mat-label>
+        <input matInput formControlName="key" autocomplete="off" maxlength="10" />
+        <mat-hint>От 2 до 10 заглавных латинских букв</mat-hint>
+        @if (form.controls.key.hasError('required')) {
+          <mat-error>Укажите ключ проекта</mat-error>
+        } @else if (form.controls.key.hasError('projectKey')) {
+          <mat-error>Ключ — от 2 до 10 заглавных латинских букв, например OMNI</mat-error>
+        }
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="form.invalid || isCreating()">
+        Создать проект
+      </button>
+    </form>
+    @if (createError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  }
+</section>
+
+<section aria-labelledby="project-list-title">
+  <h2 id="project-list-title">Проекты организации</h2>
+  @switch (status()) {
+    @case ('failed') {
+      <div class="banner" role="alert">
+        <span>{{ loadError() }}</span>
+        <button mat-button type="button" (click)="retry()">Повторить</button>
+      </div>
+    }
+    @case ('loaded') {
+      @if (projects().length === 0) {
+        <p class="state">{{ texts.empty }}</p>
+      } @else {
+        <table aria-label="Проекты">
+          <thead>
+            <tr>
+              <th scope="col">Ключ</th>
+              <th scope="col">Название</th>
+              <th scope="col">Доски</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (project of projects(); track project.id) {
+              <tr>
+                <td class="mono">{{ project.key }}</td>
+                <td>{{ project.name }}</td>
+                <td>
+                  @if (project.boards.length === 0) {
+                    <span class="muted">Нет досок</span>
+                  } @else {
+                    <span class="muted">{{ boardsLabel(project.boards.length) }}:</span>
+                    @for (board of project.boards; track board.id) {
+                      <a [href]="boardLink(board.id)">{{ board.name }}</a>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+    @default {
+      <p class="state" role="status">{{ texts.loading }}</p>
+    }
+  }
+</section>

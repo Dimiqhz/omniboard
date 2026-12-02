@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { moveCardRequestSchema } from '../card/move-card-request.js';
 import { sendChatMessageRequestSchema } from '../chat/send-chat-message-request.js';

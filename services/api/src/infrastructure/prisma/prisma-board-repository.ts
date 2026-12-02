@@ -6,10 +6,6 @@ import { toBoard } from './prisma-row-mappers.js';
 export class PrismaBoardRepository implements BoardRepository {
   constructor(private readonly db: Prisma.TransactionClient) {}
 
-  async projectExists(projectId: string): Promise<boolean> {
-    return (await this.db.project.count({ where: { id: projectId } })) > 0;
-  }
-
   async findById(boardId: string): Promise<Board | null> {
     const row = await this.db.board.findFirst({ where: { id: boardId, archivedAt: null } });
     return row === null ? null : toBoard(row);

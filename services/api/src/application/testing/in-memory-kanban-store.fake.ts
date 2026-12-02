@@ -1,9 +1,13 @@
 import type { Board } from '../../domain/board/board.js';
 import type { Card } from '../../domain/card/card.js';
 import type { Column } from '../../domain/column/column.js';
+import type { Project } from '../../domain/project/project.js';
+import type { OrganizationPlanRecord } from '../billing/organization-plan.js';
 import type { CardEventRecord } from '../kanban-unit-of-work.port.js';
 
 interface KanbanSnapshot {
+  readonly projects: Map<string, Project>;
+  readonly organizationOfProject: Map<string, string>;
   readonly cardCounters: Map<string, number>;
   readonly boards: Map<string, Board>;
   readonly columns: Map<string, Column>;
@@ -28,10 +32,22 @@ export function compareRanks(first: string, second: string): number {
  */
 export class InMemoryKanbanStore {
   projectIds = new Set<string>();
+  projects = new Map<string, Project>();
   /** Key of each project; a project without an entry has the key `TST`. */
   projectKeys = new Map<string, string>();
   /** The last card number issued per project. */
   cardCounters = new Map<string, number>();
+  /**
+   * `projectId` → `organizationId`; an entry means the project exists and belongs to that
+   * organization.
+   */
+  organizationOfProject = new Map<string, string>();
+  organizationPlans = new Map<string, OrganizationPlanRecord>();
+  /**
+   * Locked organization ids in order, each followed by the board ids locked after it. Never rolled
+   * back.
+   */
+  lockLog: string[] = [];
   boards = new Map<string, Board>();
   columns = new Map<string, Column>();
   cards = new Map<string, Card>();
@@ -55,8 +71,17 @@ export class InMemoryKanbanStore {
     return this.projectKeys.get(projectId) ?? DEFAULT_PROJECT_KEY;
   }
 
+  /** Counts the organization's boards that are not archived. */
+  countBoardsOf(organizationId: string): number {
+    return [...this.boards.values()].filter(
+      (board) => this.organizationOfProject.get(board.projectId) === organizationId,
+    ).length;
+  }
+
   snapshot(): KanbanSnapshot {
     return {
+      projects: new Map(this.projects),
+      organizationOfProject: new Map(this.organizationOfProject),
       cardCounters: new Map(this.cardCounters),
       boards: new Map(this.boards),
       columns: new Map(this.columns),
@@ -69,6 +94,8 @@ export class InMemoryKanbanStore {
   }
 
   restore(snapshot: KanbanSnapshot): void {
+    this.projects = snapshot.projects;
+    this.organizationOfProject = snapshot.organizationOfProject;
     this.cardCounters = snapshot.cardCounters;
     this.boards = snapshot.boards;
     this.columns = snapshot.columns;

@@ -1,0 +1,45 @@
+<h2 mat-dialog-title>Сменить роль</h2>
+<mat-dialog-content>
+  <p class="summary">
+    Участник <strong>{{ data.member.displayName }}</strong> сейчас в роли «{{
+      roleLabels[data.member.role]
+    }}». Новая роль начнёт действовать сразу.
+  </p>
+  <form [formGroup]="form" class="fields" (ngSubmit)="confirm()">
+    <mat-form-field>
+      <mat-label>Роль</mat-label>
+      <mat-select formControlName="role">
+        @for (role of roles; track role) {
+          <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (canHaveCustomRole()) {
+      <mat-form-field>
+        <mat-label>Пользовательская роль</mat-label>
+        <mat-select formControlName="customRoleId">
+          <mat-option [value]="null">Без пользовательской роли</mat-option>
+          @for (custom of data.customRoles; track custom.id) {
+            <mat-option [value]="custom.id">{{ custom.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    @if (isLastOwnerBlocked()) {
+      <p class="error" role="alert">
+        Нельзя снять последнего владельца: сначала назначьте владельцем другого участника.
+      </p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" (click)="cancel()">Отмена</button>
+  <button
+    mat-flat-button
+    type="button"
+    [disabled]="form.invalid || isUnchanged()"
+    (click)="confirm()"
+  >
+    Сменить роль
+  </button>
+</mat-dialog-actions>

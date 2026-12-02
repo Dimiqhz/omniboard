@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { SessionService } from './auth/session.service';
+import { CurrentOrganization } from './core/organization/current-organization.service';
 import { ShellComponent } from './shell/shell.component';
 
 /**
@@ -15,4 +16,14 @@ import { ShellComponent } from './shell/shell.component';
 })
 export class AppComponent {
   protected readonly session = inject(SessionService);
+  protected readonly organization = inject(CurrentOrganization);
+
+  constructor() {
+    effect(() => {
+      const isSignedIn = this.session.state().status === 'authenticated';
+      if (isSignedIn && untracked(this.organization.status) === 'idle') {
+        void this.organization.load();
+      }
+    });
+  }
 }

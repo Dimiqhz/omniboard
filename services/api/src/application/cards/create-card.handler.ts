@@ -12,6 +12,10 @@ import { toCardDto } from './card-dto.js';
 import { rankForCardPlacement } from './card-position.js';
 import { CreateCardCommand } from './create-card.command.js';
 
+/**
+ * Locks the board and then the column before any read, serializing with board archiving and keeping
+ * card counts accurate.
+ */
 @CommandHandler(CreateCardCommand)
 export class CreateCardHandler implements ICommandHandler<CreateCardCommand, CardDto> {
   constructor(
@@ -23,7 +27,7 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
   ) {}
 
   async execute(command: CreateCardCommand): Promise<CardDto> {
-    const { boardId, request } = command;
+    const { boardId, request, actorId } = command;
     await assertAssigneeAllowed(this.assignees, boardId, request.assigneeId);
     const { card, events } = await this.unitOfWork.run(
       async ({ boards, columns, cards, cardEvents }) => {
@@ -58,7 +62,7 @@ export class CreateCardHandler implements ICommandHandler<CreateCardCommand, Car
           type: 'created',
           fromColumnId: null,
           toColumnId: column.id,
-          actorId: null,
+          actorId,
           changedFields: [],
           occurredAt: now,
         });

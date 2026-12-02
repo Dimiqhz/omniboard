@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CurrentUser } from '@omniboard/contracts';
+import {
+  MEMBERSHIPS_MAX_COUNT,
+  type CurrentUser,
+  type MembershipSummary,
+} from '@omniboard/contracts';
 import type {
   StoredUserCredentials,
   UserAccountRepository,
@@ -28,6 +32,20 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
 
   findById(userId: string): Promise<CurrentUser | null> {
     return this.client.user.findUnique({ where: { id: userId }, select: CURRENT_USER_SELECT });
+  }
+
+  async listMemberships(userId: string): Promise<MembershipSummary[]> {
+    const rows = await this.client.membership.findMany({
+      where: { userId },
+      select: { organizationId: true, role: true, organization: { select: { name: true } } },
+      orderBy: [{ joinedAt: 'asc' }, { organizationId: 'asc' }],
+      take: MEMBERSHIPS_MAX_COUNT,
+    });
+    return rows.map((row) => ({
+      organizationId: row.organizationId,
+      organizationName: row.organization.name,
+      role: row.role,
+    }));
   }
 
   async createWithOrganization(account: NewAccount): Promise<void> {

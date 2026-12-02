@@ -1,0 +1,158 @@
+<header class="page-head">
+  <h1>Аналитика</h1>
+  @if (updatedAt(); as time) {
+    <span class="muted">Обновлено {{ time }}</span>
+  }
+  @if (report() && !hasNoCompletedCards()) {
+    <button mat-stroked-button type="button" class="export" (click)="exportCsv()">
+      Скачать CSV
+    </button>
+  }
+</header>
+
+<div class="filters">
+  <div class="filter">
+    <span class="filter-label" id="period-label">Период:</span>
+    <div #periodGroup class="segments" role="group" aria-labelledby="period-label">
+      @for (item of periods; track item.period) {
+        <button
+          type="button"
+          class="segment"
+          [class.is-on]="period() === item.period"
+          [attr.aria-pressed]="period() === item.period"
+          (click)="choosePeriod(item.period)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <label class="filter">
+    <span class="filter-label">Проект:</span>
+    <select [disabled]="projects().length === 0" (change)="onProjectChange($event)">
+      @for (project of projects(); track project.id) {
+        <option [value]="project.id" [selected]="project.id === projectId()">
+          {{ project.name }}
+        </option>
+      }
+    </select>
+  </label>
+  <label class="filter">
+    <span class="filter-label">Команда:</span>
+    <select [disabled]="teams().length === 0" (change)="onTeamChange($event)">
+      <option value="" [selected]="roleId() === null">все</option>
+      @for (team of teams(); track team.id) {
+        <option [value]="team.id" [selected]="team.id === roleId()">{{ team.name }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (projectsStatus() === 'failed') {
+  <div class="banner" role="alert">{{ projectsError() }}</div>
+} @else if (projectsStatus() === 'loaded' && projects().length === 0) {
+  <p class="state">{{ texts.noProjects }}</p>
+} @else if (reportStatus() === 'failed') {
+  <div class="banner" role="alert">
+    <div>
+      <strong>{{ texts.failedTitle }}</strong>
+      <span>{{ reportError() }}</span>
+    </div>
+    <button mat-button type="button" (click)="retry()">Повторить</button>
+  </div>
+} @else if (report() === null) {
+  <p class="state" role="status">{{ texts.loading }}</p>
+} @else if (hasNoCompletedCards()) {
+  <section class="empty" aria-live="polite">
+    <p>{{ texts.empty }}</p>
+    <div class="empty-actions">
+      <button mat-stroked-button type="button" (click)="focusPeriods()">
+        Выбрать другой период
+      </button>
+      <a mat-button [href]="workspaceOrigin">Открыть доску</a>
+    </div>
+  </section>
+} @else {
+  <div
+    class="dashboard"
+    [class.is-stale]="reportStatus() === 'loading'"
+    [attr.aria-busy]="reportStatus() === 'loading'"
+  >
+    <section class="metrics" aria-label="Сводка">
+      <div class="metric">
+        <h2>Время цикла, медиана</h2>
+        <p class="value">{{ cycleMedian() }}</p>
+        @if (cycleComparison(); as comparison) {
+          <p class="muted">{{ comparison }}</p>
+        }
+      </div>
+      <div class="metric">
+        <h2>Lead time, медиана</h2>
+        <p class="value">{{ leadTimeMedian() }}</p>
+        <p class="muted">85% карточек укладываются в {{ leadTimeP85() }}</p>
+      </div>
+    </section>
+
+    <section class="widget" aria-labelledby="throughput-title">
+      <h2 id="throughput-title">Закрыто за неделю</h2>
+      @if (throughputChart(); as chart) {
+        <app-flow-chart [data]="chart" [options]="throughputOptions" />
+      }
+    </section>
+
+    <section class="widget" aria-labelledby="cfd-title">
+      <h2 id="cfd-title">Накопительная диаграмма потока</h2>
+      @if (cumulativeFlowChart(); as chart) {
+        <app-flow-chart [data]="chart" [options]="cumulativeFlowOptions" />
+      }
+    </section>
+
+    <section class="widget" aria-labelledby="wip-title">
+      <h2 id="wip-title">WIP по колонкам</h2>
+      <ul class="wip">
+        @for (row of wipRows(); track row.columnId) {
+          <li [class.is-over]="row.isOverLimit">
+            <span>{{ row.name }}</span>
+            <span class="wip-count">
+              {{ row.count }}
+              @if (row.wipLimit !== null) {
+                из {{ row.wipLimit }}
+              }
+              @if (row.isOverLimit) {
+                — лимит превышен
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="widget wide" aria-labelledby="assignees-title">
+      <h2 id="assignees-title">По исполнителям</h2>
+      <div class="table-wrap">
+        <table mat-table [dataSource]="assigneeRows()" aria-label="Метрики по исполнителям">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Исполнитель</th>
+            <td mat-cell *matCellDef="let row">{{ row.name }}</td>
+          </ng-container>
+          <ng-container matColumnDef="completed">
+            <th mat-header-cell *matHeaderCellDef>Закрыто</th>
+            <td mat-cell *matCellDef="let row">{{ row.completed }}</td>
+          </ng-container>
+          <ng-container matColumnDef="cycleTime">
+            <th mat-header-cell *matHeaderCellDef>Время цикла</th>
+            <td mat-cell *matCellDef="let row">
+              {{ formatDuration(row.medianCycleTimeHours) }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="inProgress">
+            <th mat-header-cell *matHeaderCellDef>В работе</th>
+            <td mat-cell *matCellDef="let row">{{ row.inProgress }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="assigneeColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: assigneeColumns"></tr>
+        </table>
+      </div>
+    </section>
+  </div>
+}

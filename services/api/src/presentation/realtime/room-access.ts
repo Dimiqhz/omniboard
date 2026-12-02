@@ -13,9 +13,9 @@ export interface RoomAccess {
 export function readAccessOf(room: Room): RoomAccess | undefined {
   switch (room.kind) {
     case 'board':
-      return { resource: { kind: 'board', id: room.id }, permission: 'board:read' };
+      return { resource: { kind: 'board', id: room.id }, permission: 'board:view' };
     case 'chat':
-      return { resource: { kind: 'channel', id: room.id }, permission: 'chat:read' };
+      return { resource: { kind: 'channel', id: room.id }, permission: 'chat:view' };
     case 'canvas':
       return undefined;
   }

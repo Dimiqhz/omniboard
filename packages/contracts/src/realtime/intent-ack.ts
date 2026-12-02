@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const REALTIME_ERROR_CODES = [
   'unauthorized',

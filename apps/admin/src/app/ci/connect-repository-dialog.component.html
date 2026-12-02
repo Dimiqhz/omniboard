@@ -1,0 +1,40 @@
+<h2 mat-dialog-title>Подключить репозиторий</h2>
+<mat-dialog-content>
+  <form [formGroup]="form" class="fields" (ngSubmit)="submit()">
+    <mat-form-field>
+      <mat-label>Сервис</mat-label>
+      <mat-select formControlName="provider">
+        @for (provider of providers; track provider) {
+          <mat-option [value]="provider">{{ providerLabels[provider] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Репозиторий</mat-label>
+      <input
+        matInput
+        type="text"
+        formControlName="repository"
+        autocomplete="off"
+        [placeholder]="placeholder"
+      />
+      @if (form.controls.repository.hasError('required')) {
+        <mat-error>Укажите репозиторий</mat-error>
+      } @else if (form.controls.repository.hasError(repositoryErrorKey)) {
+        <mat-error>Формат: владелец/имя; для GitLab допустимы вложенные группы</mat-error>
+      }
+    </mat-form-field>
+    <p class="note">
+      Токен доступа задаётся в окружении сервера. Пока он не задан, показываются демо-данные.
+    </p>
+    @if (errorMessage(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" (click)="close()">Отмена</button>
+  <button mat-flat-button type="button" [disabled]="isConnecting()" (click)="submit()">
+    Подключить
+  </button>
+</mat-dialog-actions>

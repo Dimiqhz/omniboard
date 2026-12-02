@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { displayNameSchema, emailSchema } from './current-user.js';
 

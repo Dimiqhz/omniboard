@@ -1,0 +1,130 @@
+<header class="page-head">
+  <div>
+    <h1>Пользователи</h1>
+    <p class="sub">{{ subtitle(matchingCount()) }}</p>
+  </div>
+  <button mat-flat-button type="button" (click)="openInvite()">Пригласить</button>
+</header>
+
+<div class="filters" role="search">
+  <mat-form-field class="search">
+    <mat-label>Имя или адрес</mat-label>
+    <input
+      matInput
+      type="search"
+      [formControl]="search"
+      [attr.maxlength]="searchMaxLength"
+      aria-label="Поиск по имени и адресу"
+    />
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Роль</mat-label>
+    <mat-select [value]="query().role ?? allRoles" (selectionChange)="onRoleFilter($event.value)">
+      <mat-option [value]="allRoles">Все</mat-option>
+      @for (role of roleOptions; track role) {
+        <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+@if (roleChangeError(); as message) {
+  <div class="banner" role="alert">
+    <span>{{ message }}</span>
+    <button mat-button type="button" (click)="dismissRoleChangeError()">Закрыть</button>
+  </div>
+}
+
+@if (status() === 'failed') {
+  <div class="banner" role="alert">{{ errorMessage() }}</div>
+}
+
+<div class="table-wrap">
+  <table
+    mat-table
+    matSort
+    [dataSource]="members()"
+    [matSortActive]="query().sort"
+    [matSortDirection]="query().order"
+    [matSortDisableClear]="false"
+    (matSortChange)="onSort($event)"
+    aria-label="Пользователи"
+  >
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header="name">Имя</th>
+      <td mat-cell *matCellDef="let member">{{ member.displayName }}</td>
+    </ng-container>
+    <ng-container matColumnDef="email">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header="email">Почта</th>
+      <td mat-cell *matCellDef="let member">{{ member.email }}</td>
+    </ng-container>
+    <ng-container matColumnDef="role">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header="role">Роль</th>
+      <td mat-cell *matCellDef="let member">
+        {{ roleLabelOf(member) }}
+        @if (customRoleName(member); as customName) {
+          <span class="custom-role">{{ customName }}</span>
+        }
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="joinedAt">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header="joinedAt">Вступил</th>
+      <td mat-cell *matCellDef="let member">{{ member.joinedAt | date: 'dd.MM.yyyy' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Действия</span></th>
+      <td mat-cell *matCellDef="let member">
+        <button
+          mat-button
+          type="button"
+          [attr.aria-label]="'Сменить роль: ' + member.displayName"
+          (click)="openChangeRole(member)"
+        >
+          Сменить роль
+        </button>
+      </td>
+    </ng-container>
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns"></tr>
+  </table>
+  @if (status() === 'loading' && members().length === 0) {
+    <p class="state" role="status">Загружаем участников…</p>
+  } @else if (isEmpty()) {
+    <p class="state">Никого не найдено. Измените поиск или фильтр роли.</p>
+  }
+</div>
+
+<mat-paginator
+  [length]="matchingCount()"
+  [pageSize]="query().limit"
+  [pageIndex]="query().page - 1"
+  [pageSizeOptions]="pageSizes"
+  (page)="onPage($event)"
+  aria-label="Страницы списка пользователей"
+/>
+
+<section class="invitations" aria-labelledby="invitations-title">
+  <h2 id="invitations-title">Ожидают ответа</h2>
+  @if (invitations().length === 0) {
+    <p class="state">Действующих приглашений нет.</p>
+  } @else {
+    <ul>
+      @for (invitation of invitations(); track invitation.id) {
+        <li>
+          <span class="invitation-email">{{ invitation.email }}</span>
+          <span class="invitation-meta">
+            {{ roleLabels[invitation.role] }}, до {{ invitation.expiresAt | date: 'dd.MM.yyyy' }}
+          </span>
+          <button
+            mat-button
+            type="button"
+            [attr.aria-label]="'Отозвать приглашение: ' + invitation.email"
+            (click)="revoke(invitation.id)"
+          >
+            Отозвать
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>

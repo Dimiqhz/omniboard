@@ -1,0 +1,85 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="payment-title">
+  <h2 id="payment-title">Способ оплаты</h2>
+  <p class="hint">Оплата не подключена: форма только проверяет ввод и ничего не сохраняет.</p>
+
+  <div class="fields">
+    <mat-form-field class="wide">
+      <mat-label>Номер карты</mat-label>
+      <input
+        matInput
+        formControlName="number"
+        type="text"
+        inputmode="numeric"
+        autocomplete="cc-number"
+        [attr.maxlength]="numberMaxLength"
+      />
+      @if (form.controls.number.hasError('required')) {
+        <mat-error>Введите номер карты</mat-error>
+      } @else if (form.controls.number.hasError('cardNumberFormat')) {
+        <mat-error>Номер — от 12 до 19 цифр</mat-error>
+      } @else if (form.controls.number.hasError('cardNumberChecksum')) {
+        <mat-error>Номер карты введён с ошибкой</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Срок действия</mat-label>
+      <input
+        matInput
+        formControlName="expiry"
+        type="text"
+        inputmode="numeric"
+        autocomplete="cc-exp"
+        placeholder="ММ/ГГ"
+        [attr.maxlength]="expiryMaxLength"
+      />
+      @if (form.controls.expiry.hasError('required')) {
+        <mat-error>Введите срок действия</mat-error>
+      } @else if (form.controls.expiry.hasError('cardExpiryFormat')) {
+        <mat-error>Формат ММ/ГГ, например 08/29</mat-error>
+      } @else if (form.controls.expiry.hasError('cardExpiryPast')) {
+        <mat-error>Срок действия карты истёк</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Код CVC</mat-label>
+      <input
+        matInput
+        formControlName="cvc"
+        type="password"
+        inputmode="numeric"
+        autocomplete="cc-csc"
+        [attr.maxlength]="cvcMaxLength"
+      />
+      @if (form.controls.cvc.hasError('required')) {
+        <mat-error>Введите код</mat-error>
+      } @else if (form.controls.cvc.hasError('cardCvcFormat')) {
+        <mat-error>Код — 3 или 4 цифры</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field class="wide">
+      <mat-label>Имя держателя</mat-label>
+      <input
+        matInput
+        formControlName="holder"
+        type="text"
+        autocomplete="cc-name"
+        [attr.maxlength]="holderMaxLength"
+      />
+      @if (form.controls.holder.hasError('required')) {
+        <mat-error>Введите имя, как на карте</mat-error>
+      } @else if (form.controls.holder.hasError('cardHolderFormat')) {
+        <mat-error>Только буквы, пробел, точка, дефис и апостроф</mat-error>
+      }
+    </mat-form-field>
+  </div>
+
+  <div class="actions">
+    <button mat-stroked-button type="submit">Проверить данные</button>
+    @if (isChecked()) {
+      <p class="result" role="status">{{ demoNotice }}</p>
+    }
+  </div>
+</form>

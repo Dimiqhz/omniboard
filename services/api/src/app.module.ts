@@ -10,6 +10,16 @@ import { ListProjectChannelsHandler } from './application/chat/list-project-chan
 import { MarkChannelReadHandler } from './application/chat/mark-channel-read.handler.js';
 import { OpenDirectChannelHandler } from './application/chat/open-direct-channel.handler.js';
 import { SendChatMessageHandler } from './application/chat/send-chat-message.handler.js';
+import { GetFlowAnalyticsHandler } from './application/analytics/get-flow-analytics.handler.js';
+import { ChangePlanHandler } from './application/billing/change-plan.handler.js';
+import { GetBillingHandler } from './application/billing/get-billing.handler.js';
+import { ListInvoicesHandler } from './application/billing/list-invoices.handler.js';
+import { QuotePlanChangeHandler } from './application/billing/quote-plan-change.handler.js';
+import { DeleteCiConnectionHandler } from './application/ci/delete-ci-connection.handler.js';
+import { GetCiConnectionHandler } from './application/ci/get-ci-connection.handler.js';
+import { InvalidateCiRunsHandler } from './application/ci/invalidate-ci-runs.handler.js';
+import { ListPipelinesHandler } from './application/ci/list-pipelines.handler.js';
+import { PutCiConnectionHandler } from './application/ci/put-ci-connection.handler.js';
 import { CreateBoardHandler } from './application/boards/create-board.handler.js';
 import { DeleteBoardHandler } from './application/boards/delete-board.handler.js';
 import { GetBoardHandler } from './application/boards/get-board.handler.js';
@@ -20,9 +30,11 @@ import { GetCardHandler } from './application/cards/get-card.handler.js';
 import { GetCardHistoryHandler } from './application/cards/get-card-history.handler.js';
 import { MoveCardHandler } from './application/cards/move-card.handler.js';
 import { UpdateCardHandler } from './application/cards/update-card.handler.js';
+import { CreateProjectHandler } from './application/projects/create-project.handler.js';
 import { ListMyProjectsHandler } from './application/projects/list-my-projects.handler.js';
 import { ListProjectMembersHandler } from './application/projects/list-project-members.handler.js';
 import { GetCurrentUserHandler } from './application/auth/get-current-user.handler.js';
+import { GetCurrentUserProfileHandler } from './application/auth/get-current-user-profile.handler.js';
 import { LoginHandler } from './application/auth/login.handler.js';
 import { LogoutAllHandler } from './application/auth/logout-all.handler.js';
 import { LogoutHandler } from './application/auth/logout.handler.js';
@@ -33,10 +45,23 @@ import { CLOCK, type Clock } from './application/clock.port.js';
 import { CreateColumnHandler } from './application/columns/create-column.handler.js';
 import { DeleteColumnHandler } from './application/columns/delete-column.handler.js';
 import { UpdateColumnHandler } from './application/columns/update-column.handler.js';
+import { AcceptInvitationHandler } from './application/invitations/accept-invitation.handler.js';
+import { CreateInvitationHandler } from './application/invitations/create-invitation.handler.js';
+import { ListInvitationsHandler } from './application/invitations/list-invitations.handler.js';
+import { RevokeInvitationHandler } from './application/invitations/revoke-invitation.handler.js';
+import { ChangeMemberRoleHandler } from './application/members/change-member-role.handler.js';
+import { ListMembersHandler } from './application/members/list-members.handler.js';
+import { RemoveMemberHandler } from './application/members/remove-member.handler.js';
+import { CheckRoleNameAvailableHandler } from './application/roles/check-role-name-available.handler.js';
+import { CreateRoleHandler } from './application/roles/create-role.handler.js';
+import { DeleteRoleHandler } from './application/roles/delete-role.handler.js';
+import { ListRolesHandler } from './application/roles/list-roles.handler.js';
+import { UpdateRoleHandler } from './application/roles/update-role.handler.js';
 import { GetHealthHandler } from './application/health/get-health.handler.js';
 import { HEALTH_PROBES, type HealthProbe } from './application/health/health-probe.port.js';
 import { ID_GENERATOR, type IdGenerator } from './application/id-generator.port.js';
 import { AuthInfrastructureModule } from './infrastructure/auth/auth-infrastructure.module.js';
+import { CiInfrastructureModule } from './infrastructure/ci/ci-infrastructure.module.js';
 import { ConfigModule } from './infrastructure/config/config.module.js';
 import { PostgresHealthProbe } from './infrastructure/postgres/postgres-health-probe.js';
 import { PostgresModule } from './infrastructure/postgres/postgres.module.js';
@@ -60,6 +85,7 @@ const KANBAN_HANDLERS = [
   MoveCardHandler,
   DeleteCardHandler,
   GetCardHistoryHandler,
+  CreateProjectHandler,
   ListMyProjectsHandler,
   ListProjectMembersHandler,
 ];
@@ -81,6 +107,39 @@ const AUTH_HANDLERS = [
   LogoutHandler,
   LogoutAllHandler,
   GetCurrentUserHandler,
+  GetCurrentUserProfileHandler,
+];
+
+const ACCESS_HANDLERS = [
+  ListMembersHandler,
+  ChangeMemberRoleHandler,
+  RemoveMemberHandler,
+  ListRolesHandler,
+  CheckRoleNameAvailableHandler,
+  CreateRoleHandler,
+  UpdateRoleHandler,
+  DeleteRoleHandler,
+  ListInvitationsHandler,
+  CreateInvitationHandler,
+  RevokeInvitationHandler,
+  AcceptInvitationHandler,
+];
+
+const BILLING_HANDLERS = [
+  GetBillingHandler,
+  QuotePlanChangeHandler,
+  ChangePlanHandler,
+  ListInvoicesHandler,
+];
+
+const ANALYTICS_HANDLERS = [GetFlowAnalyticsHandler];
+
+const CI_HANDLERS = [
+  GetCiConnectionHandler,
+  PutCiConnectionHandler,
+  DeleteCiConnectionHandler,
+  ListPipelinesHandler,
+  InvalidateCiRunsHandler,
 ];
 
 const systemClock: Clock = { now: () => new Date() };
@@ -94,6 +153,7 @@ const uuidGenerator: IdGenerator = { next: () => randomUUID() };
     PostgresModule,
     PrismaModule,
     RedisModule,
+    CiInfrastructureModule,
     AuthInfrastructureModule,
     HttpModule,
     RealtimeModule,
@@ -103,6 +163,10 @@ const uuidGenerator: IdGenerator = { next: () => randomUUID() };
     ...KANBAN_HANDLERS,
     ...AUTH_HANDLERS,
     ...CHAT_HANDLERS,
+    ...ACCESS_HANDLERS,
+    ...BILLING_HANDLERS,
+    ...ANALYTICS_HANDLERS,
+    ...CI_HANDLERS,
     SessionIssuer,
     AuthorizeAction,
     { provide: CLOCK, useValue: systemClock },

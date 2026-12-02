@@ -156,10 +156,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       await this.authorize.execute(
         socket.data.userId,
         { kind: 'board', id: boardId },
-        'card:write',
+        'board:update',
       );
       const card = await this.commands.execute<MoveCardCommand, Card>(
-        new MoveCardCommand(boardId, cardId, moveRequestOf(intent)),
+        new MoveCardCommand(boardId, cardId, moveRequestOf(intent), socket.data.userId),
       );
       return okAck(card);
     });

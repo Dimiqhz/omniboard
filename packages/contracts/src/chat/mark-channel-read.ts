@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { chatCounterSchema, chatSeqSchema } from './chat-seq.js';
 

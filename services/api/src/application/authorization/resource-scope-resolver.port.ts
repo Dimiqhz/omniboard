@@ -1,11 +1,20 @@
-import type { MembershipRole } from '@omniboard/contracts';
+import type { MembershipRole, Permission } from '@omniboard/contracts';
 import type { ResourceRef } from './resource-ref.js';
 
 export interface ResourceScopeResolver {
   /**
-   * The principal's role in the organization that owns the resource; `resource.id` must be a
-   * well-formed UUID. Returns `null` both for a missing or archived resource and for a non-member,
-   * and the two cases must stay indistinguishable.
+   * The principal's permissions in the organization owning the resource, from the custom role if
+   * any, else the system role. Returns `null` both for a missing or archived resource and for a
+   * non-member, which must stay indistinguishable; `resource.id` is a well-formed UUID.
+   */
+  findMemberPermissions(
+    principalId: string,
+    resource: ResourceRef,
+  ): Promise<readonly Permission[] | null>;
+
+  /**
+   * The system role alone, without the custom role. Never use it to authorize an action;
+   * `AuthorizeAction` checks permissions.
    */
   findMemberRole(principalId: string, resource: ResourceRef): Promise<MembershipRole | null>;
 }

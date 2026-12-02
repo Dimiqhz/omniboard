@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { hasPermission, type Permission } from '@omniboard/contracts';
+import type { Permission } from '@omniboard/contracts';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import type { ResourceRef } from './resource-ref.js';
 import {
@@ -22,8 +22,8 @@ export class AuthorizeAction {
     if (!UUID_PATTERN.test(resource.id)) {
       throw new ForbiddenError('Action is not permitted.');
     }
-    const role = await this.resolver.findMemberRole(principalId, resource);
-    if (role === null || !hasPermission(role, permission)) {
+    const permissions = await this.resolver.findMemberPermissions(principalId, resource);
+    if (permissions === null || !permissions.includes(permission)) {
       throw new ForbiddenError('Action is not permitted.');
     }
   }

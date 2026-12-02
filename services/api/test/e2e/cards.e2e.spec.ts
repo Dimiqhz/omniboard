@@ -5,11 +5,13 @@ import {
   boardViewSchema,
   cardEventsPageSchema,
   cardSchema,
+  REALTIME_SCHEMA_VERSION,
 } from '@omniboard/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiTestApp, type ApiTestApp } from './support/create-api-test-app.js';
 import { createBoard, createCard, createColumn } from './support/kanban-requests.js';
 import { errorCodeOf } from './support/error-code.js';
+import { baseUrlOf, TestClient } from './support/realtime-clients.js';
 import {
   seedWorkspace,
   type TestMember,
@@ -28,10 +30,12 @@ describe('Cards REST (e2e)', () => {
   let api: ApiTestApp;
   let projectId: string;
   let owner: TestMember;
+  let workspace: TestWorkspace;
 
   beforeAll(async () => {
     api = await createApiTestApp();
-    ({ projectId, owner } = await seedWorkspace(api));
+    workspace = await seedWorkspace(api);
+    ({ projectId, owner } = workspace);
   });
 
   afterAll(async () => {
@@ -270,6 +274,25 @@ describe('Cards REST (e2e)', () => {
       toColumnId: at(columns, 1).id,
     });
     expect(page.nextCursor).toBeNull();
+  });
+
+  it('records who created, updated and moved a card as the actor of each event', async () => {
+    const { board, columns } = await newBoardWithColumns([null, null]);
+    const editor = await workspace.addMember('member');
+    const card = await createCard(owner.http, board.id, at(columns, 0).id);
+    const path = `/boards/${board.id}/cards/${card.id}`;
+    await editor.http.patch(path).send({ title: 'Правка', expectedVersion: 1 });
+    await editor.http
+      .post(`${path}/move`)
+      .send({ toColumnId: at(columns, 1).id, expectedVersion: 2 });
+
+    const page = cardEventsPageSchema.parse((await owner.http.get(`${path}/events`)).body);
+
+    expect(page.items.map((event) => [event.type, event.actorId])).toEqual([
+      ['created', owner.userId],
+      ['updated', editor.userId],
+      ['moved', editor.userId],
+    ]);
   });
 
   it('pages the card history with a cursor', async () => {
@@ -631,5 +654,50 @@ describe('Cards: assignee, labels and key (e2e)', () => {
       .send({ assigneeId: leaver.userId, expectedVersion: 1 });
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe('Card events over Socket.IO (e2e)', () => {
+  let api: ApiTestApp;
+  let workspace: TestWorkspace;
+  const clients: TestClient[] = [];
+
+  beforeAll(async () => {
+    api = await createApiTestApp({ listen: true });
+    workspace = await seedWorkspace(api);
+  });
+
+  afterAll(async () => {
+    for (const client of clients) client.close();
+    await api.app.close();
+  });
+
+  it('records the user of the socket as the actor of a move', async () => {
+    const board = await createBoard(workspace.owner.http, workspace.projectId);
+    const todo = await createColumn(workspace.owner.http, board.id);
+    const done = await createColumn(workspace.owner.http, board.id, { afterColumnId: todo.id });
+    const card = await createCard(workspace.owner.http, board.id, todo.id);
+    const mover = await workspace.addMember('member');
+    const client = await TestClient.connected(baseUrlOf(api), mover.accessToken);
+    clients.push(client);
+    const version = REALTIME_SCHEMA_VERSION;
+    await client.intent('room.join', { v: version, room: { kind: 'board', id: board.id } });
+
+    const ack = await client.intent('card.move', {
+      v: version,
+      boardId: board.id,
+      cardId: card.id,
+      toColumnId: done.id,
+      expectedVersion: card.version,
+    });
+
+    expect(ack.ok).toBe(true);
+    const page = cardEventsPageSchema.parse(
+      (await workspace.owner.http.get(`/boards/${board.id}/cards/${card.id}/events`)).body,
+    );
+    expect(page.items.map((event) => [event.type, event.actorId])).toEqual([
+      ['created', workspace.owner.userId],
+      ['moved', mover.userId],
+    ]);
   });
 });

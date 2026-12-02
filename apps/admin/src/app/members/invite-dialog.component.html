@@ -1,0 +1,63 @@
+<h2 mat-dialog-title>Пригласить пользователя</h2>
+<mat-dialog-content>
+  @if (link(); as inviteLink) {
+    <p class="note">
+      Приглашение для <strong>{{ issued()?.email }}</strong> создано. Письмо не отправляется:
+      передайте ссылку сами. Она действует 7 дней и больше не будет показана.
+    </p>
+    <input class="link" readonly [value]="inviteLink" aria-label="Ссылка-приглашение" />
+    @if (isCopied()) {
+      <p class="ok" role="status">Ссылка скопирована</p>
+    }
+  } @else {
+    <form [formGroup]="form" class="fields" (ngSubmit)="submit()">
+      <mat-form-field>
+        <mat-label>Почта</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="off" />
+        @if (form.controls.email.hasError('required')) {
+          <mat-error>Укажите адрес почты</mat-error>
+        } @else if (form.controls.email.invalid) {
+          <mat-error>Адрес выглядит неверно</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Роль</mat-label>
+        <mat-select formControlName="role">
+          @for (role of roleOptions; track role) {
+            <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (customRoles().length > 0) {
+        <mat-form-field>
+          <mat-label>Пользовательская роль</mat-label>
+          <mat-select formControlName="customRoleId">
+            <mat-option [value]="null">Без пользовательской роли</mat-option>
+            @for (custom of customRoles(); track custom.id) {
+              <mat-option [value]="custom.id">{{ custom.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (errorMessage(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+    </form>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  @if (link() !== null) {
+    <button mat-stroked-button type="button" (click)="copy()">Скопировать ссылку</button>
+    <button mat-flat-button type="button" (click)="close()">Готово</button>
+  } @else {
+    <button mat-stroked-button type="button" (click)="close()">Отмена</button>
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="form.invalid || isCreating()"
+      (click)="submit()"
+    >
+      Создать приглашение
+    </button>
+  }
+</mat-dialog-actions>

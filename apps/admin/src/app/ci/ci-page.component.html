@@ -1,0 +1,138 @@
+<header class="page-head">
+  <div class="title">
+    <h1>CI/CD</h1>
+    <span class="muted">{{ subtitle() }}</span>
+  </div>
+  @if (source() === 'demo') {
+    <span class="demo-mark">{{ texts.demoSource }}</span>
+  }
+  @if (fetchedAt(); as fetched) {
+    <span class="muted">Обновлено {{ formatMoment(fetched) }}</span>
+  }
+  @if (connection() !== null) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="head-action"
+      [disabled]="runsStatus() === 'loading'"
+      (click)="refresh()"
+    >
+      Обновить
+    </button>
+  }
+</header>
+
+<div class="filters">
+  <label class="filter">
+    <span class="filter-label">Проект:</span>
+    <select [disabled]="projects().length === 0" (change)="onProjectChange($event)">
+      @for (project of projects(); track project.id) {
+        <option [value]="project.id" [selected]="project.id === projectId()">
+          {{ project.name }}
+        </option>
+      }
+    </select>
+  </label>
+  @if (connectionStatus() === 'loaded') {
+    <button mat-stroked-button type="button" class="head-action" (click)="openConnect()">
+      {{ connection() === null ? 'Подключить репозиторий' : 'Сменить репозиторий' }}
+    </button>
+  }
+</div>
+
+@if (projectsStatus() === 'failed') {
+  <div class="banner" role="alert">{{ projectsError() }}</div>
+} @else if (projectsStatus() === 'loaded' && projects().length === 0) {
+  <p class="state">{{ texts.noProjects }}</p>
+} @else if (connectionStatus() === 'failed') {
+  <div class="banner" role="alert">
+    <div>
+      <strong>{{ texts.failedTitle }}</strong>
+      <span>{{ connectionError() }}</span>
+    </div>
+    <button mat-button type="button" (click)="retryConnection()">Повторить</button>
+  </div>
+} @else if (connectionStatus() !== 'loaded') {
+  <p class="state" role="status">{{ texts.loading }}</p>
+} @else if (connection() === null) {
+  <section class="empty" aria-live="polite">
+    <p>{{ texts.notConnected }}</p>
+    <button mat-flat-button type="button" (click)="openConnect()">Подключить репозиторий</button>
+  </section>
+} @else {
+  @if (runsStatus() === 'failed') {
+    <div class="banner" role="alert">
+      <div>
+        <strong>{{ texts.failedTitle }}</strong>
+        <span>{{ runsError() }}</span>
+      </div>
+      <button mat-button type="button" (click)="refresh()">Повторить</button>
+    </div>
+  }
+  @if (fetchedAt() === null) {
+    @if (runsStatus() !== 'failed') {
+      <p class="state" role="status">{{ texts.loading }}</p>
+    }
+  } @else if (runs().length === 0) {
+    <p class="state">{{ texts.noRuns }}</p>
+  } @else {
+    <ul class="strip" aria-label="Сводка по статусам">
+      @for (item of statusCounts(); track item.status) {
+        <li [class]="'status-' + item.status">
+          <span class="strip-count">{{ item.count }}</span>
+          <span>{{ summaryLabels[item.status] }}</span>
+        </li>
+      }
+    </ul>
+    <div class="table-wrap" [attr.aria-busy]="runsStatus() === 'loading'">
+      <table aria-label="Пайплайны">
+        <thead>
+          <tr>
+            <th scope="col">Коммит и ветка</th>
+            <th scope="col">Статус</th>
+            <th scope="col">SHA</th>
+            <th scope="col">Длительность</th>
+            <th scope="col">Запуск</th>
+            <th scope="col">Карточки</th>
+            <th scope="col"><span class="visually-hidden">Ссылка</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of runs(); track run.id) {
+            <tr>
+              <td>
+                <div class="commit">
+                  <b>{{ run.commitMessage }}</b>
+                  <span class="mono muted">{{ run.branch ?? '—' }}</span>
+                </div>
+              </td>
+              <td>
+                <span class="status" [class]="'status-' + run.status">
+                  {{ statusLabels[run.status] }}
+                </span>
+              </td>
+              <td class="mono">{{ shortSha(run.commitSha) }}</td>
+              <td class="mono">{{ formatDuration(run.durationSeconds) }}</td>
+              <td>{{ formatMoment(run.startedAt) }}</td>
+              <td>
+                @if (run.cardKeys.length === 0) {
+                  <span class="muted">{{ texts.noCard }}</span>
+                } @else {
+                  <span class="mono">{{ run.cardKeys.join(', ') }}</span>
+                  @for (card of run.cards; track card.id) {
+                    <span class="card-title muted">{{ card.title }}</span>
+                  }
+                }
+              </td>
+              <td>
+                @if (run.webUrl !== null) {
+                  <a [href]="run.webUrl" target="_blank" rel="noopener noreferrer">Открыть</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

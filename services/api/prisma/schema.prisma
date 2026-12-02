@@ -33,6 +33,27 @@ enum ChatChannelKind {
   @@map("chat_channel_kind")
 }
 
+enum BillingPlan {
+  free
+  team
+  business
+
+  @@map("billing_plan")
+}
+
+enum CiProvider {
+  github
+  gitlab
+
+  @@map("ci_provider")
+}
+
+enum InvoiceStatus {
+  paid_demo
+
+  @@map("invoice_status")
+}
+
 enum CardEventType {
   created
   updated
@@ -42,12 +63,18 @@ enum CardEventType {
 }
 
 model Organization {
-  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name         String
-  slug         String        @unique
-  memberships  Membership[]
-  projects     Project[]
-  chatChannels ChatChannel[]
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String
+  slug               String             @unique
+  plan               BillingPlan        @default(free)
+  seatCount          Int                @default(5) @map("seat_count")
+  billingPeriodStart DateTime           @default(now()) @map("billing_period_start") @db.Timestamptz(3)
+  memberships        Membership[]
+  projects           Project[]
+  chatChannels       ChatChannel[]
+  roles              OrganizationRole[]
+  invitations        Invitation[]
+  invoices           Invoice[]
 
   @@map("organizations")
 }
@@ -63,6 +90,7 @@ model User {
   /// consent.
   consentGivenAt  DateTime?            @map("consent_given_at") @db.Timestamptz(3)
   memberships     Membership[]
+  invitations     Invitation[]
   cardEvents      CardEvent[]
   loginEvents     LoginEvent[]
   assignedCards   Card[]
@@ -75,15 +103,72 @@ model User {
 }
 
 model Membership {
-  organizationId String         @map("organization_id") @db.Uuid
-  userId         String         @map("user_id") @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  userId         String            @map("user_id") @db.Uuid
   role           MembershipRole
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customRoleId   String?           @map("custom_role_id") @db.Uuid
+  joinedAt       DateTime          @default(now()) @map("joined_at") @db.Timestamptz(3)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customRole     OrganizationRole? @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: Restrict)
 
   @@id([organizationId, userId])
   @@index([userId])
+  @@index([organizationId, customRoleId])
   @@map("memberships")
+}
+
+model OrganizationRole {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String
+  nameNormalized String       @map("name_normalized")
+  permissions    String[]     @default([])
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships    Membership[]
+  invitations    Invitation[]
+
+  @@unique([organizationId, nameNormalized])
+  @@unique([organizationId, id])
+  @@map("organization_roles")
+}
+
+model Invitation {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  email          String
+  role           MembershipRole
+  customRoleId   String?           @map("custom_role_id") @db.Uuid
+  tokenHash      String            @unique @map("token_hash")
+  invitedById    String?           @map("invited_by_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime          @map("expires_at") @db.Timestamptz(3)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy      User?             @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  customRole     OrganizationRole? @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, email])
+  @@index([expiresAt])
+  @@map("invitations")
+}
+
+model Invoice {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  number         String
+  plan           BillingPlan
+  seats          Int
+  amountKopecks  Int           @map("amount_kopecks")
+  periodStart    DateTime      @map("period_start") @db.Timestamptz(3)
+  periodEnd      DateTime      @map("period_end") @db.Timestamptz(3)
+  status         InvoiceStatus @default(paid_demo)
+  issuedAt       DateTime      @default(now()) @map("issued_at") @db.Timestamptz(3)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, issuedAt(sort: Desc), id(sort: Desc)])
+  @@map("invoices")
 }
 
 model Project {
@@ -97,9 +182,21 @@ model Project {
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   boards         Board[]
   chatChannels   ChatChannel[]
+  ciConnection   CiConnection?
 
   @@unique([organizationId, key])
   @@map("projects")
+}
+
+model CiConnection {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String     @unique @map("project_id") @db.Uuid
+  provider   CiProvider
+  repository String
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("ci_connections")
 }
 
 model Board {

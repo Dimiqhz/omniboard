@@ -19,6 +19,7 @@ const HIGH_LIMIT_ENV = {
   LOGIN_LIMIT_PER_IP: HIGH_LIMIT,
   LOGIN_LIMIT_PER_EMAIL: HIGH_LIMIT,
   HEALTH_LIMIT_PER_MINUTE: HIGH_LIMIT,
+  WEBHOOK_LIMIT_PER_MINUTE: HIGH_LIMIT,
 } as const;
 
 /** Waits for the Redis connection: the client has no offline queue, so earlier commands fail. */

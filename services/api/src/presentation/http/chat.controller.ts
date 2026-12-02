@@ -55,7 +55,7 @@ export class ChatController {
   ) {}
 
   @Get('projects/:projectId/channels')
-  @RequirePermission('chat:read')
+  @RequirePermission('chat:view')
   @ApiOperation({
     summary: 'Каналы проекта: непрочитанные сообщения и упоминания текущего пользователя',
   })
@@ -71,7 +71,7 @@ export class ChatController {
   }
 
   @Post('projects/:projectId/channels')
-  @RequirePermission('channel:manage')
+  @RequirePermission('chat:create')
   @ApiOperation({ summary: 'Создать канал проекта' })
   @ApiJsonBody(createChannelRequestSchema)
   @ApiJsonResult(HttpStatus.CREATED, channelSummarySchema)
@@ -123,7 +123,7 @@ export class ChatController {
   }
 
   @Get('channels/:channelId/messages')
-  @RequirePermission('chat:read')
+  @RequirePermission('chat:view')
   @ApiOperation({ summary: 'История канала: страница сообщений по возрастанию seq' })
   @ApiJsonResult(HttpStatus.OK, chatMessagesPageSchema)
   @ApiErrors(HttpStatus.BAD_REQUEST)
@@ -137,7 +137,7 @@ export class ChatController {
   }
 
   @Post('channels/:channelId/read')
-  @RequirePermission('chat:read')
+  @RequirePermission('chat:view')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Отметить канал прочитанным до seq: позиция только растёт' })
   @ApiJsonBody(markChannelReadRequestSchema)

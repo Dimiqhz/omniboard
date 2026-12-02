@@ -15,7 +15,7 @@ const ERROR_DESCRIPTIONS: Readonly<Record<DocumentedErrorStatus, string>> = {
   [HttpStatus.BAD_REQUEST]: 'VALIDATION_FAILED: тело, параметры пути или запрос не прошли проверку',
   [HttpStatus.NOT_FOUND]: 'NOT_FOUND: объект не найден или заархивирован',
   [HttpStatus.CONFLICT]:
-    'WIP_LIMIT_EXCEEDED, VERSION_CONFLICT, COLUMN_NOT_EMPTY: конфликт с текущим состоянием',
+    'WIP_LIMIT_EXCEEDED, VERSION_CONFLICT, COLUMN_NOT_EMPTY, PLAN_LIMIT_EXCEEDED, PLAN_DOWNGRADE_BLOCKED: конфликт с текущим состоянием',
   [HttpStatus.PAYLOAD_TOO_LARGE]: 'PAYLOAD_TOO_LARGE: тело запроса больше лимита',
   [HttpStatus.UNPROCESSABLE_ENTITY]: 'INVALID_POSITION, LIMIT_EXCEEDED: недопустимое значение',
 };
