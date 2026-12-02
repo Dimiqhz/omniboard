@@ -173,6 +173,7 @@ check_client() {
   expect_contains "$name: index.html без кэша" "$lowered" "cache-control: no-cache"
   expect_contains "$name: CSP frame-ancestors" "$lowered" "frame-ancestors 'none'"
   expect_contains "$name: CSP connect-src с адресом API" "$lowered" "connect-src 'self' $CLIENT_API_ORIGIN"
+  expect_contains "$name: CSP connect-src с WebSocket API" "$lowered" "connect-src 'self' $CLIENT_API_ORIGIN ${CLIENT_API_ORIGIN/#http/ws};"
   expect_contains "$name: HSTS" "$lowered" "strict-transport-security: max-age=31536000; includesubdomains"
   expect_contains "$name: nosniff" "$lowered" "x-content-type-options: nosniff"
   expect_contains "$name: Referrer-Policy" "$lowered" "referrer-policy:"
