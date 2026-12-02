@@ -37,6 +37,115 @@ services:
       retries: 10
       start_period: 5s
 
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: migrate
+    image: omniboard/api-migrate:local
+    restart: 'no'
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Задайте COMPOSE_DATABASE_URL в .env (см. .env.example)}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    pids_limit: 256
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: api
+    image: omniboard/api:local
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Задайте COMPOSE_DATABASE_URL в .env (см. .env.example)}
+      REDIS_URL: ${COMPOSE_REDIS_URL:?Задайте COMPOSE_REDIS_URL в .env (см. .env.example)}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Задайте JWT_ACCESS_SECRET в .env (см. .env.example)}
+      API_PUBLIC_ORIGIN: ${API_PUBLIC_ORIGIN:?Задайте API_PUBLIC_ORIGIN в .env (см. .env.example)}
+      AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:?Задайте AUTH_ALLOWED_ORIGINS в .env (см. .env.example)}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      LOGIN_LIMIT_PER_IP: ${LOGIN_LIMIT_PER_IP:-30}
+      LOGIN_LIMIT_PER_EMAIL: ${LOGIN_LIMIT_PER_EMAIL:-10}
+      LOGIN_LIMIT_WINDOW_SECONDS: ${LOGIN_LIMIT_WINDOW_SECONDS:-900}
+      HEALTH_LIMIT_PER_MINUTE: ${HEALTH_LIMIT_PER_MINUTE:-60}
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    pids_limit: 256
+
+  workspace:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/workspace/Dockerfile
+      args:
+        VITE_API_ORIGIN: ${VITE_API_ORIGIN:-http://127.0.0.1:3000}
+    image: omniboard/workspace:local
+    init: true
+    restart: unless-stopped
+    environment:
+      API_ORIGIN: ${API_PUBLIC_ORIGIN:-http://127.0.0.1:3000}
+    ports:
+      - '127.0.0.1:${WORKSPACE_PORT:-5173}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    pids_limit: 128
+
+  admin:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    image: omniboard/admin:local
+    init: true
+    restart: unless-stopped
+    environment:
+      API_ORIGIN: ${API_PUBLIC_ORIGIN:-http://127.0.0.1:3000}
+    ports:
+      - '127.0.0.1:${ADMIN_PORT:-4200}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    pids_limit: 128
+
 volumes:
   postgres-data:
   redis-data:

@@ -1,0 +1,124 @@
+{{- if .Values.ingress.enabled }}
+{{- $tls := .Values.ingress.tls }}
+{{- $hosts := .Values.ingress.hosts }}
+{{- $labels := include "omniboard.commonLabels" . }}
+{{- $service := dict "workspace" "omniboard-workspace" "admin" "omniboard-admin" "api" "omniboard-api" }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-clients
+  labels:
+    {{- $labels | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if $tls.enabled }}
+  tls:
+    - hosts:
+        - {{ $hosts.workspace }}
+        - {{ $hosts.admin }}
+      secretName: {{ $tls.clientsSecretName }}
+  {{- end }}
+  rules:
+    {{- range $name := list "workspace" "admin" }}
+    - host: {{ index $hosts $name }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ index $service $name }}
+                port:
+                  name: http
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api
+  labels:
+    {{- $labels | nindent 4 }}
+  {{- if or .Values.ingress.annotations .Values.ingress.mergeable }}
+  annotations:
+    {{- if .Values.ingress.mergeable }}
+    nginx.org/mergeable-ingress-type: master
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if $tls.enabled }}
+  tls:
+    - hosts:
+        - {{ $hosts.api }}
+      secretName: {{ $tls.apiSecretName }}
+  {{- end }}
+  rules:
+    - host: {{ $hosts.api }}
+      {{- if not .Values.ingress.mergeable }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-api
+                port:
+                  name: http
+      {{- end }}
+{{- if .Values.ingress.mergeable }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api-http
+  labels:
+    {{- $labels | nindent 4 }}
+  annotations:
+    nginx.org/mergeable-ingress-type: minion
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ $hosts.api }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-api
+                port:
+                  name: http
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api-socketio
+  labels:
+    {{- $labels | nindent 4 }}
+  annotations:
+    {{- if .Values.ingress.mergeable }}
+    nginx.org/mergeable-ingress-type: minion
+    {{- end }}
+    {{- toYaml .Values.ingress.websocketAnnotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ $hosts.api }}
+      http:
+        paths:
+          - path: /socket.io/
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-api
+                port:
+                  name: http
+{{- end }}

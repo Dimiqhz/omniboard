@@ -1,0 +1,55 @@
+OmniBoard {{ .Chart.AppVersion }}, релиз {{ .Release.Name }} в namespace {{ .Release.Namespace }}.
+
+Хосты:
+  workspace  {{ include "omniboard.scheme" . }}://{{ .Values.ingress.hosts.workspace }}
+  admin      {{ include "omniboard.scheme" . }}://{{ .Values.ingress.hosts.admin }}
+  API и вход {{ include "omniboard.apiOrigin" . }}
+{{- if not .Values.ingress.enabled }}
+Ingress выключен (ingress.enabled=false): хосты выше не опубликованы.
+{{- end }}
+
+Проверка:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/omniboard-api 8080:{{ .Values.api.port }} &
+  curl -i http://127.0.0.1:8080/health
+Ответ 200 и {"status":"ok",…} означает, что БД и Redis доступны.
+{{- if not .Values.secrets.create }}
+
+Secret {{ .Values.secrets.existingSecret }} chart не создаёт: он должен существовать до install и upgrade
+(ключи DATABASE_URL, REDIS_URL, JWT_ACCESS_SECRET; шаблон — deploy/k8s/base/secret.example.yaml).
+Job миграций читает DATABASE_URL до создания остальных ресурсов и падает, если Secret нет.
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+
+NetworkPolicy: API ходит только в DNS, PostgreSQL ({{ join ", " .Values.networkPolicy.database.cidrs }}:{{ .Values.networkPolicy.database.port }})
+и Redis ({{ join ", " .Values.networkPolicy.redis.cidrs }}:{{ .Values.networkPolicy.redis.port }}). Если адреса баз другие,
+API не подключится: задайте networkPolicy.database.cidrs и networkPolicy.redis.cidrs.
+Вход к подам разрешён из namespace с метками {{ toJson .Values.networkPolicy.ingressControllerNamespaceLabels }}.
+Граница доверия — namespace: метка omniboard.devstand24.ru/health-probe=true на любом поде того же namespace открывает ему
+порты API и клиентов, поэтому namespace должен быть выделенным, а право create pods в нём — ограничено (для общего
+namespace — admission-политикой на эту метку).
+{{- end }}
+{{- $unpinned := list }}
+{{- range $name := list "api" "migrate" "workspace" "admin" }}
+{{- if not (index $.Values.images $name).digest }}{{ $unpinned = append $unpinned $name }}{{ end }}
+{{- end }}
+{{- if $unpinned }}
+
+Образы {{ join ", " $unpinned }} заданы тегом без digest: содержимое тега в реестре изменяемо, подмену никто не заметит.
+Для prod закрепите образы по digest: --set images.api.digest=sha256:… (так же migrate, workspace, admin).
+{{- end }}
+{{- if or .Values.postgresql.enabled .Values.redis.enabled }}
+
+ПРЕДУПРЕЖДЕНИЕ: включены подчарты Bitnami ({{ if .Values.postgresql.enabled }}postgresql{{ end }}{{ if and .Values.postgresql.enabled .Values.redis.enabled }}, {{ end }}{{ if .Values.redis.enabled }}redis{{ end }}).
+Это только для dev и демо: одна БД без резервного копирования и проверенного восстановления, пароли лежат в
+values и в истории релиза Helm, образы Bitnami по умолчанию с тегом latest. Для prod используйте внешние
+PostgreSQL и Redis и Secret, созданный владельцем (secrets.create=false).
+При upgrade с подчартами hook pre-upgrade миграций стартует раньше обновления Secret и видит прежние значения
+DATABASE_URL: после смены паролей в values повторите upgrade или используйте внешний Secret.
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+Миграции при postgresql.enabled запускаются после установки (post-install), а не до неё: базы ещё нет.
+{{- end }}
+
+Откат релиза: helm rollback {{ .Release.Name }} <ревизия> -n {{ .Release.Namespace }}. Схему БД он не откатывает:
+миграции идут только вперёд, новый код должен оставаться совместим со старой схемой.

@@ -1,0 +1,51 @@
+{{- $selector := dict "name" "migrate" "component" "migration" "root" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: omniboard-migrate
+  labels:
+    {{- include "omniboard.labels" $selector | nindent 4 }}
+  annotations:
+    "helm.sh/hook": {{ include "omniboard.migrateHookEvents" . }}
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  parallelism: 1
+  completions: 1
+  backoffLimit: {{ .Values.migrate.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.migrate.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "omniboard.podLabels" $selector | nindent 8 }}
+    spec:
+      serviceAccountName: omniboard-migrate
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- include "omniboard.podSecurityContext" 1000 | nindent 8 }}
+      {{- include "omniboard.imagePullSecrets" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "omniboard.image" (dict "image" .Values.images.migrate "root" .) | quote }}
+          imagePullPolicy: {{ .Values.images.migrate.pullPolicy }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "omniboard.databaseSecret" . }}
+                  key: DATABASE_URL
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+          securityContext:
+            {{- include "omniboard.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -1,0 +1,109 @@
+images:
+  api:
+    repository: omniboard/api
+    pullPolicy: IfNotPresent
+  migrate:
+    repository: omniboard/api-migrate
+    pullPolicy: IfNotPresent
+  workspace:
+    repository: omniboard/workspace
+    pullPolicy: IfNotPresent
+  admin:
+    repository: omniboard/admin
+    pullPolicy: IfNotPresent
+  test:
+    repository: curlimages/curl
+    tag: 8.18.0
+    digest: sha256:d94d07ba9e7d6de898b6d96c1a072f6f8266c687af78a74f380087a0addf5d17
+    pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+api:
+  port: 3000
+  replicaCount: 2
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+workspace:
+  replicaCount: 2
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+admin:
+  replicaCount: 2
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+migrate:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+config:
+  apiDocs: false
+  trustProxy: 1
+
+secrets:
+  create: false
+  existingSecret: omniboard-api
+  data:
+    databaseUrl: ''
+    redisUrl: ''
+    jwtAccessSecret: ''
+
+externalDatabase:
+  existingSecret: ''
+externalRedis:
+  existingSecret: ''
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.org/client-max-body-size: 1m
+  mergeable: true
+  websocketAnnotations:
+    nginx.org/websocket-services: omniboard-api
+    nginx.org/proxy-read-timeout: 3600s
+    nginx.org/proxy-send-timeout: 3600s
+  hosts:
+    api: api.omniboard.devstand24.ru
+    workspace: omniboard.devstand24.ru
+    admin: admin.omniboard.devstand24.ru
+  tls:
+    enabled: true
+    clientsSecretName: omniboard-clients-tls
+    apiSecretName: omniboard-api-tls
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  ingressControllerNamespaceLabels:
+    kubernetes.io/metadata.name: nginx-ingress
+  database:
+    cidrs: [192.0.2.10/32]
+    port: 5432
+  redis:
+    cidrs: [192.0.2.11/32]
+    port: 6379
+
+postgresql:
+  enabled: false
+redis:
+  enabled: false

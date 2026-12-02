@@ -1,0 +1,30 @@
+images:
+  api:
+    tag: 0.1.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  migrate:
+    tag: 0.1.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000002
+  workspace:
+    tag: 0.1.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000003
+  admin:
+    tag: 0.1.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000004
+
+secrets:
+  existingSecret: omniboard-api
+externalDatabase:
+  existingSecret: omniboard-db
+externalRedis:
+  existingSecret: omniboard-redis
+
+imagePullSecrets: [registry-pull]
+
+networkPolicy:
+  ingressControllerNamespaceLabels:
+    kubernetes.io/metadata.name: nginx-ingress
+  database:
+    cidrs: [10.20.0.0/24]
+  redis:
+    cidrs: [10.20.1.0/24]

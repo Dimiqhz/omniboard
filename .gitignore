@@ -10,3 +10,15 @@ coverage/
 !.env.example
 .DS_Store
 services/api/src/infrastructure/prisma/generated/
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.profile
+/.ripgreprc
+/.vscode
+/.zprofile
+/.zshrc
+
+deploy/helm/omniboard/charts/*.tgz

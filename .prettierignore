@@ -12,3 +12,4 @@ docs
 .claude
 CLAUDE.md
 maestro.yaml
+deploy/helm/omniboard/templates

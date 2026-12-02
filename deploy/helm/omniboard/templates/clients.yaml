@@ -1,0 +1,105 @@
+{{- range $name := list "workspace" "admin" }}
+{{- $values := index $.Values $name }}
+{{- $selector := dict "name" $name "component" "frontend" "root" $ }}
+{{- if not (eq $name "workspace") }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omniboard-{{ $name }}
+  labels:
+    {{- include "omniboard.labels" $selector | nindent 4 }}
+spec:
+  replicas: {{ $values.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "omniboard.selectorLabels" $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "omniboard.podLabels" $selector | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+    spec:
+      serviceAccountName: omniboard
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "omniboard.podSecurityContext" 101 | nindent 8 }}
+      {{- include "omniboard.imagePullSecrets" $ | nindent 6 }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "omniboard.image" (dict "image" (index $.Values.images $name) "root" $) | quote }}
+          imagePullPolicy: {{ (index $.Values.images $name).pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ include "omniboard.nginxPort" $ }}
+          env:
+            - name: API_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: omniboard-api-config
+                  key: API_PUBLIC_ORIGIN
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ['sleep', '5']
+          resources:
+            {{- toYaml $values.resources | nindent 12 }}
+          securityContext:
+            {{- include "omniboard.containerSecurityContext" $ | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: nginx-conf
+          emptyDir:
+            sizeLimit: 1Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omniboard-{{ $name }}
+  labels:
+    {{- include "omniboard.labels" $selector | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "omniboard.selectorLabels" $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- end }}

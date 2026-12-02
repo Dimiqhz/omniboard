@@ -1,0 +1,15 @@
+images:
+  api:
+    pullPolicy: Never
+  migrate:
+    pullPolicy: Never
+  workspace:
+    pullPolicy: Never
+  admin:
+    pullPolicy: Never
+
+networkPolicy:
+  database:
+    cidrs: [10.244.0.0/16]
+  redis:
+    cidrs: [10.244.0.0/16]

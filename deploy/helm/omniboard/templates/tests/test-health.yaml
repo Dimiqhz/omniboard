@@ -1,0 +1,39 @@
+{{- $selector := dict "name" "test" "component" "test" "root" . }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: omniboard-test-health
+  labels:
+    {{- include "omniboard.labels" $selector | nindent 4 }}
+    omniboard.devstand24.ru/health-probe: 'true'
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  serviceAccountName: omniboard
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    {{- include "omniboard.podSecurityContext" 65534 | nindent 4 }}
+  {{- include "omniboard.imagePullSecrets" . | nindent 2 }}
+  containers:
+    - name: health
+      image: {{ include "omniboard.image" (dict "image" .Values.images.test "root" .) | quote }}
+      imagePullPolicy: {{ .Values.images.test.pullPolicy }}
+      command: [curl]
+      args:
+        - --fail
+        - --silent
+        - --show-error
+        - --max-time
+        - '5'
+        - --output
+        - /dev/null
+        - --write-out
+        - 'GET /health -> %{http_code}\n'
+        - http://omniboard-api:{{ .Values.api.port }}/health
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 100m, memory: 32Mi}
+      securityContext:
+        {{- include "omniboard.containerSecurityContext" . | nindent 8 }}

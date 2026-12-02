@@ -1,0 +1,12 @@
+ingress:
+  className: nginx
+  mergeable: false
+  annotations:
+    nginx.org/client-max-body-size: null
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+  websocketAnnotations:
+    nginx.org/websocket-services: null
+    nginx.org/proxy-read-timeout: null
+    nginx.org/proxy-send-timeout: null
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'

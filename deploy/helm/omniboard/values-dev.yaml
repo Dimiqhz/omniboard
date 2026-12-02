@@ -1,0 +1,30 @@
+ingress:
+  hosts:
+    api: api.omniboard.localhost
+    workspace: omniboard.localhost
+    admin: admin.omniboard.localhost
+  tls:
+    enabled: false
+
+config:
+  apiDocs: true
+
+api:
+  replicaCount: 1
+workspace:
+  replicaCount: 1
+admin:
+  replicaCount: 1
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 2
+
+pdb:
+  minAvailable: 0
+
+networkPolicy:
+  database:
+    cidrs: [172.16.0.0/12]
+  redis:
+    cidrs: [172.16.0.0/12]

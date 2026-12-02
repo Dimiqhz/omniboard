@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: omniboard-migrate-egress-datastores
+  labels:
+    app.kubernetes.io/name: migrate
+    app.kubernetes.io/part-of: omniboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: migrate
+      app.kubernetes.io/part-of: omniboard
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - protocol: TCP
+          port: 5432

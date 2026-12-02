@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - ingress.yaml
+  - datastore-egress.yaml
+
+images:
+  - name: omniboard/api
+    newTag: local
+  - name: omniboard/workspace
+    newTag: local
+  - name: omniboard/admin
+    newTag: local
+
+replicas:
+  - name: omniboard-workspace
+    count: 1
+  - name: omniboard-admin
+    count: 1
+
+configMapGenerator:
+  - name: omniboard-api-config
+    behavior: merge
+    literals:
+      - API_PUBLIC_ORIGIN=http://api.omniboard.localhost
+      - AUTH_ALLOWED_ORIGINS=http://omniboard.localhost,http://admin.omniboard.localhost
+      - API_DOCS=true
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: omniboard-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2
+  - target:
+      kind: PodDisruptionBudget
+      name: omniboard-api
+    patch: |-
+      - op: remove
+        path: /spec/minAvailable
+      - op: add
+        path: /spec/maxUnavailable
+        value: 1

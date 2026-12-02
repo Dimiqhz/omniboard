@@ -1,0 +1,25 @@
+secrets:
+  create: true
+  data:
+    jwtAccessSecret: ci-only-jwt-access-secret-0123456789abcdef0123456789
+config:
+  apiDocs: true
+ingress:
+  hosts:
+    api: api.omniboard.localhost
+    workspace: omniboard.localhost
+    admin: admin.omniboard.localhost
+  tls:
+    enabled: false
+
+postgresql:
+  enabled: true
+  auth:
+    username: omniboard
+    password: ci-only-postgres-password
+    database: omniboard
+redis:
+  enabled: true
+  architecture: standalone
+  auth:
+    password: ci-only-redis-password

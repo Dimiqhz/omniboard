@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omniboard-api-config
+  labels:
+    {{- include "omniboard.commonLabels" . | nindent 4 }}
+data:
+  NODE_ENV: production
+  API_HOST: 0.0.0.0
+  API_PORT: {{ .Values.api.port | quote }}
+  TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
+  API_DOCS: {{ .Values.config.apiDocs | quote }}
+  HEALTH_LIMIT_PER_MINUTE: "300"
+  API_PUBLIC_ORIGIN: {{ include "omniboard.apiOrigin" . | quote }}
+  AUTH_ALLOWED_ORIGINS: {{ include "omniboard.clientOrigins" . | quote }}

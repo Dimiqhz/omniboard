@@ -27,6 +27,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Область prettier - шаблоны Helm исключены, остальные YAML/JSON проверяются
+        run: deploy/tests/prettier-scope.sh
       - run: npm run build
       - run: npm test
 
@@ -81,3 +83,94 @@ jobs:
         env:
           DATABASE_URL: postgresql://${{ env.CI_POSTGRES_USER }}:${{ env.CI_POSTGRES_PASSWORD }}@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/${{ env.CI_POSTGRES_DB }}
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}
+
+  images:
+    name: Образы (сборка без push)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TRIVY_VERSION: 0.76.2
+      TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Сборка и проверка четырёх образов
+        run: deploy/tests/images-smoke.sh
+      - name: Установка trivy с проверкой sha256
+        run: deploy/tests/install-tool.sh "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" "$TRIVY_SHA256" trivy trivy
+      - name: Скан образов на исправимые HIGH и CRITICAL
+        run: deploy/tests/images-scan.sh
+
+  compose-app:
+    name: Compose, профиль app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Профиль app поднимается и отвечает
+        run: deploy/tests/compose-app.sh
+
+  manifests:
+    name: Манифесты Kubernetes (kustomize, helm, kubeconform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KUSTOMIZE_VERSION: 5.8.1
+      KUSTOMIZE_SHA256: 029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d
+      KUBECONFORM_VERSION: 0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+      HELM_VERSION: 4.3.2
+      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Установка kustomize, kubeconform и helm с проверкой sha256
+        run: |
+          deploy/tests/install-tool.sh "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" "$KUSTOMIZE_SHA256" kustomize kustomize
+          deploy/tests/install-tool.sh "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" "$KUBECONFORM_SHA256" kubeconform kubeconform
+          deploy/tests/install-tool.sh "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" "$HELM_SHA256" helm linux-amd64/helm
+      - name: PyYAML для проверок рендера
+        run: sudo apt-get install --yes --no-install-recommends python3-yaml
+      - name: Подчарты Bitnami (helm dependency build по Chart.lock)
+        run: |
+          helm version --short
+          helm dependency build deploy/helm/omniboard
+      - name: Kustomize и Helm - lint, kubeconform -strict, проверки безопасности рендера
+        run: |
+          kustomize version
+          kubeconform -v
+          bash deploy/tests/check-rendered.sh
+      - name: Схема values.yaml отклоняет неверные значения
+        run: bash deploy/tests/helm-schema-negative.sh
+
+  kind:
+    name: Kind (helm install, Pod Security restricted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KIND_VERSION: 0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KIND_NODE_IMAGE: kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d
+      KUBECTL_VERSION: 1.34.13
+      KUBECTL_SHA256: b4bb494e9466a7a94bb851414548bc0d3e2f8da90757e6eccc3371e648648591
+      HELM_VERSION: 4.3.2
+      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Установка kind, kubectl и helm с проверкой sha256
+        run: |
+          deploy/tests/install-tool.sh "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64" "$KIND_SHA256" kind
+          deploy/tests/install-tool.sh "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl" "$KUBECTL_SHA256" kubectl
+          deploy/tests/install-tool.sh "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" "$HELM_SHA256" helm linux-amd64/helm
+      - name: Подчарты Bitnami (helm dependency build по Chart.lock)
+        run: helm dependency build deploy/helm/omniboard
+      - name: Одноразовый кластер kind
+        run: kind create cluster --name kind --image "$KIND_NODE_IMAGE" --wait 120s
+      - name: Сборка образов, установка chart, helm test, upgrade, NetworkPolicy
+        run: REQUIRE_NETWORK_POLICY=1 deploy/tests/kind-install.sh

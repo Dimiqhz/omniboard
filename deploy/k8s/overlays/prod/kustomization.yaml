@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - ingress.yaml
+  - datastore-egress.yaml
+
+images:
+  - name: omniboard/api
+    digest: sha256:REPLACE_AT_RELEASE
+  - name: omniboard/workspace
+    digest: sha256:REPLACE_AT_RELEASE
+  - name: omniboard/admin
+    digest: sha256:REPLACE_AT_RELEASE
+
+replicas:
+  - name: omniboard-workspace
+    count: 2
+  - name: omniboard-admin
+    count: 2
+
+configMapGenerator:
+  - name: omniboard-api-config
+    behavior: merge
+    literals:
+      - API_PUBLIC_ORIGIN=https://api.omniboard.devstand24.ru
+      - AUTH_ALLOWED_ORIGINS=https://omniboard.devstand24.ru,https://admin.omniboard.devstand24.ru

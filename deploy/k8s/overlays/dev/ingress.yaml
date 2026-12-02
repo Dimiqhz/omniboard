@@ -1,0 +1,92 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-clients
+  labels:
+    app.kubernetes.io/part-of: omniboard
+  annotations:
+    nginx.org/client-max-body-size: 1m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: omniboard.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-workspace
+                port:
+                  name: http
+    - host: admin.omniboard.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-admin
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api
+  labels:
+    app.kubernetes.io/part-of: omniboard
+  annotations:
+    nginx.org/mergeable-ingress-type: master
+    nginx.org/client-max-body-size: 1m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.omniboard.localhost
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api-http
+  labels:
+    app.kubernetes.io/part-of: omniboard
+  annotations:
+    nginx.org/mergeable-ingress-type: minion
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.omniboard.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-api
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omniboard-api-socketio
+  labels:
+    app.kubernetes.io/part-of: omniboard
+  annotations:
+    nginx.org/mergeable-ingress-type: minion
+    nginx.org/websocket-services: omniboard-api
+    nginx.org/proxy-read-timeout: 3600s
+    nginx.org/proxy-send-timeout: 3600s
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.omniboard.localhost
+      http:
+        paths:
+          - path: /socket.io/
+            pathType: Prefix
+            backend:
+              service:
+                name: omniboard-api
+                port:
+                  name: http

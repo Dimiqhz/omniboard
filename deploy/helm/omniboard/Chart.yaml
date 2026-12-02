@@ -1,0 +1,16 @@
+apiVersion: v2
+name: omniboard
+description: OmniBoard — API, workspace и admin с миграциями, Ingress и NetworkPolicy
+type: application
+version: 0.1.0
+appVersion: '0.1.0'
+kubeVersion: '>=1.29.0-0'
+dependencies:
+  - name: postgresql
+    version: 18.12.28
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: postgresql.enabled
+  - name: redis
+    version: 28.3.16
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: redis.enabled
