@@ -19,6 +19,10 @@ const LABELS_COUNT_CHECK = 'cards_labels_count';
 const NUMBER_POSITIVE_CHECK = 'cards_number_positive';
 const ASSIGNEE_FK = 'cards_assignee_id_fkey';
 const CARD_BOARD_FK = 'cards_board_id_fkey';
+const CANVAS_REVISION_CHECK = 'canvases_revision_non_negative';
+const CANVAS_VERSION_CHECK = 'canvas_versions_number_and_revision_range';
+const CANVAS_VERSION_NUMBER_INDEX = 'canvas_versions_canvas_id_number_key';
+const EMPTY_DOCUMENT = '{"nodes":[],"edges":[]}';
 
 function databaseUrl(): string {
   const url = process.env['DATABASE_URL'];
@@ -47,6 +51,7 @@ async function expectDatabaseError(
 describe('Prisma schema constraints (e2e)', () => {
   const pool = new pg.Pool({ connectionString: databaseUrl(), max: 2 });
   let organizationId: string;
+  let projectId: string;
   let boardId: string;
   const userIds: string[] = [];
 
@@ -87,7 +92,7 @@ describe('Prisma schema constraints (e2e)', () => {
       'Организация',
       `org-${suffix}`,
     ]);
-    const projectId = await insertOne(
+    projectId = await insertOne(
       'INSERT INTO projects (organization_id, key, name) VALUES ($1, $2, $3)',
       [organizationId, 'PRJ', 'Проект'],
     );
@@ -543,6 +548,144 @@ describe('Prisma schema constraints (e2e)', () => {
       );
 
       expect(result.rows.map((row) => row.indexname)).toContain('login_events_occurred_at_idx');
+    });
+  });
+
+  describe('canvases and canvas_versions', () => {
+    function insertCanvas(revision = 0): Promise<string> {
+      return insertOne(
+        'INSERT INTO canvases (project_id, name, revision, document) VALUES ($1, $2, $3, $4::jsonb)',
+        [projectId, 'Схема', revision, EMPTY_DOCUMENT],
+      );
+    }
+
+    function insertVersion(canvasId: string, number: number, revision = 0, createdBy?: string) {
+      return insertOne(
+        `INSERT INTO canvas_versions (canvas_id, number, label, revision, document, created_by)
+         VALUES ($1, $2, 'Снимок', $3, $4::jsonb, $5)`,
+        [canvasId, number, revision, EMPTY_DOCUMENT, createdBy ?? null],
+      );
+    }
+
+    it('starts a canvas at revision 0 with a generated id and timestamps', async () => {
+      const id = await insertOne(
+        `INSERT INTO canvases (project_id, name, document) VALUES ($1, 'Схема', '{"nodes":[],"edges":[]}')`,
+        [projectId],
+      );
+
+      const result = await pool.query<{ revision: number; created_at: Date }>(
+        'SELECT revision, created_at FROM canvases WHERE id = $1',
+        [id],
+      );
+
+      expect(result.rows[0]?.revision).toBe(0);
+      expect(result.rows[0]?.created_at).toBeInstanceOf(Date);
+    });
+
+    it('rejects a negative revision of a canvas and of a version', async () => {
+      await expectDatabaseError(insertCanvas(-1), CHECK_VIOLATION, CANVAS_REVISION_CHECK);
+      const canvasId = await insertCanvas();
+
+      await expectDatabaseError(
+        insertVersion(canvasId, 1, -1),
+        CHECK_VIOLATION,
+        CANVAS_VERSION_CHECK,
+      );
+    });
+
+    it('rejects version number 0 and a repeated number within one canvas', async () => {
+      const canvasId = await insertCanvas();
+      await insertVersion(canvasId, 1);
+
+      await expectDatabaseError(insertVersion(canvasId, 0), CHECK_VIOLATION, CANVAS_VERSION_CHECK);
+      await expectDatabaseError(
+        insertVersion(canvasId, 1),
+        UNIQUE_VIOLATION,
+        CANVAS_VERSION_NUMBER_INDEX,
+      );
+    });
+
+    it('allows the same version number in two canvases', async () => {
+      const first = await insertCanvas();
+      const second = await insertCanvas();
+      await insertVersion(first, 1);
+
+      await expect(insertVersion(second, 1)).resolves.toEqual(expect.any(String));
+    });
+
+    it('rejects a canvas of a project that does not exist', async () => {
+      await expectDatabaseError(
+        pool.query(
+          `INSERT INTO canvases (project_id, name, document) VALUES ($1, 'Схема', '{}'::jsonb)`,
+          [randomUUID()],
+        ),
+        FOREIGN_KEY_VIOLATION,
+        'canvases_project_id_fkey',
+      );
+    });
+
+    it('does not accept a document that is not JSON', async () => {
+      await expectDatabaseError(
+        pool.query(
+          `INSERT INTO canvases (project_id, name, document) VALUES ($1, 'Схема', 'not json'::jsonb)`,
+          [projectId],
+        ),
+        '22P02',
+      );
+    });
+
+    it('deletes the versions with their canvas and the canvas with its project', async () => {
+      const ownProject = await insertOne(
+        'INSERT INTO projects (organization_id, key, name) VALUES ($1, $2, $3)',
+        [organizationId, 'CNV', 'Проект схем'],
+      );
+      const canvasId = await insertOne(
+        'INSERT INTO canvases (project_id, name, document) VALUES ($1, $2, $3::jsonb)',
+        [ownProject, 'Схема', EMPTY_DOCUMENT],
+      );
+      await insertVersion(canvasId, 1);
+
+      await pool.query('DELETE FROM projects WHERE id = $1', [ownProject]);
+
+      const left = await pool.query(
+        'SELECT (SELECT count(*) FROM canvases WHERE id = $1) AS canvases, (SELECT count(*) FROM canvas_versions WHERE canvas_id = $1) AS versions',
+        [canvasId],
+      );
+      expect(left.rows[0]).toEqual({ canvases: '0', versions: '0' });
+    });
+
+    it('keeps a version when its author is deleted and forgets the author', async () => {
+      const authorId = await insertUser(`author-${randomUUID()}@example.test`, 'Автор версии');
+      const canvasId = await insertCanvas();
+      const versionId = await insertVersion(canvasId, 1, 0, authorId);
+
+      await pool.query('DELETE FROM users WHERE id = $1', [authorId]);
+
+      const result = await pool.query<{ created_by: string | null }>(
+        'SELECT created_by FROM canvas_versions WHERE id = $1',
+        [versionId],
+      );
+      expect(result.rows[0]?.created_by).toBeNull();
+    });
+
+    it('stores a version as saved by a person unless it says otherwise', async () => {
+      const canvasId = await insertCanvas();
+      const versionId = await insertVersion(canvasId, 1);
+
+      const result = await pool.query<{ automatic: boolean }>(
+        'SELECT automatic FROM canvas_versions WHERE id = $1',
+        [versionId],
+      );
+
+      expect(result.rows[0]?.automatic).toBe(false);
+    });
+
+    it('has an index on the project of a canvas for the list of a project', async () => {
+      const result = await pool.query<{ indexname: string }>(
+        `SELECT indexname FROM pg_indexes WHERE tablename = 'canvases'`,
+      );
+
+      expect(result.rows.map((row) => row.indexname)).toContain('canvases_project_id_idx');
     });
   });
 

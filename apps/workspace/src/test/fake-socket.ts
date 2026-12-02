@@ -23,6 +23,7 @@ export class FakeSocket implements RealtimeSocket {
   readonly emitted: EmittedIntent[] = [];
   /** Intents sent expecting a response; the test answers them or leaves them unanswered. */
   readonly acked: AckedIntent[] = [];
+  autoRespond: ((intent: AckedIntent) => void) | null = null;
   private readonly handlers = new Map<string, Handler[]>();
 
   on(event: string, listener: Handler): void {
@@ -35,7 +36,9 @@ export class FakeSocket implements RealtimeSocket {
 
   emitWithAck(event: string, payload: unknown): Promise<unknown> {
     return new Promise((resolve) => {
-      this.acked.push({ event, payload, respond: resolve });
+      const intent: AckedIntent = { event, payload, respond: resolve };
+      this.acked.push(intent);
+      this.autoRespond?.(intent);
     });
   }
 

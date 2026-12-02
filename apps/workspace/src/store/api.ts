@@ -6,7 +6,7 @@ import { authorizedBaseQuery } from '../auth/base-query';
  * reconnects; `Canvases` (by project id) and `CanvasVersions` (by canvas id) by canvas and version
  * writes.
  */
-export const API_TAG_TYPES = ['Board', 'Channels'] as const;
+export const API_TAG_TYPES = ['Board', 'Channels', 'Canvases', 'CanvasVersions'] as const;
 
 /**
  * The single RTK Query API of the client; feature endpoints are added via `api.injectEndpoints`.

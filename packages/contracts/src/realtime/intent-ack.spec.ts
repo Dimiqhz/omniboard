@@ -25,6 +25,7 @@ describe('intentAckSchema', () => {
       'room_unavailable',
       'not_found',
       'conflict',
+      'limit_exceeded',
       'rate_limited',
     ]);
   });

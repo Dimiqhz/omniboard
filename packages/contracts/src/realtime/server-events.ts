@@ -1,5 +1,8 @@
 import * as z from 'zod';
 
+import { canvasChangesetSchema } from '../canvas/canvas-changeset.js';
+import { canvasDocumentSchema } from '../canvas/canvas-document.js';
+import { MAX_SELECTION_NODES } from '../canvas/canvas-limits.js';
 import { displayNameSchema } from '../auth/current-user.js';
 import { cardSchema } from '../card/card.js';
 import { chatMessageSchema } from '../chat/chat-message.js';
@@ -62,6 +65,19 @@ export const serverEventSchemas = {
     channelId: z.uuid(),
     userId: z.uuid(),
     displayName: displayNameSchema,
+  }),
+  'canvas.changed': z.strictObject({ v, changeset: canvasChangesetSchema }),
+  'canvas.reset': z.strictObject({
+    v,
+    canvasId: z.uuid(),
+    revision: z.number().int().min(1),
+    document: canvasDocumentSchema,
+  }),
+  'selection.changed': z.strictObject({
+    v,
+    room: roomSchema,
+    connectionId: connectionIdSchema,
+    nodeIds: z.array(z.uuid()).max(MAX_SELECTION_NODES),
   }),
 } as const;
 

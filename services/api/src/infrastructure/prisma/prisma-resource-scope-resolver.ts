@@ -27,6 +27,8 @@ function organizationOwning(
           },
         },
       };
+    case 'canvas':
+      return { projects: { some: { canvases: { some: { id: resource.id } } } } };
   }
 }
 

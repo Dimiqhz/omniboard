@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 import {
   REALTIME_SCHEMA_VERSION,
+  type CanvasOperation,
   SERVER_EVENT_NAMES,
   intentAckSchema,
   serverEventSchemas,
@@ -34,6 +35,7 @@ export interface RealtimeClient {
   isConnected: () => boolean;
   subscribe: (listener: (message: RealtimeMessage) => void) => () => void;
   joinRoom: (room: Room) => void;
+  joinRoomAcknowledged: (room: Room) => Promise<IntentAck>;
   leaveRoom: (room: Room) => void;
   sendCursor: (room: Room, x: number, y: number) => void;
   /**
@@ -43,6 +45,8 @@ export interface RealtimeClient {
   sendChatMessage: (channelId: string, request: SendChatMessageRequest) => Promise<IntentAck>;
   /** Sends a typing signal to a channel; no response is expected and the server rate-limits it. */
   sendTyping: (channelId: string) => void;
+  sendCanvasOperation: (canvasId: string, operation: CanvasOperation) => Promise<IntentAck>;
+  sendSelection: (room: Room, nodeIds: readonly string[]) => void;
 }
 
 /** The subset of the socket used by the client. */
@@ -200,6 +204,10 @@ export function createRealtimeClient(options: RealtimeClientOptions): RealtimeCl
     joinRoom(room) {
       socket.emit('room.join', { v: REALTIME_SCHEMA_VERSION, room });
     },
+    async joinRoomAcknowledged(room) {
+      const raw = await socket.emitWithAck('room.join', { v: REALTIME_SCHEMA_VERSION, room });
+      return parseAck(raw);
+    },
     leaveRoom(room) {
       socket.emit('room.leave', { v: REALTIME_SCHEMA_VERSION, room });
     },
@@ -216,6 +224,17 @@ export function createRealtimeClient(options: RealtimeClientOptions): RealtimeCl
     },
     sendTyping(channelId) {
       socket.emit('chat.typing', { v: REALTIME_SCHEMA_VERSION, channelId });
+    },
+    async sendCanvasOperation(canvasId, operation) {
+      const raw = await socket.emitWithAck('canvas.operation', {
+        v: REALTIME_SCHEMA_VERSION,
+        canvasId,
+        operation,
+      });
+      return parseAck(raw);
+    },
+    sendSelection(room, nodeIds) {
+      socket.emit('selection.change', { v: REALTIME_SCHEMA_VERSION, room, nodeIds: [...nodeIds] });
     },
   };
 }

@@ -98,6 +98,7 @@ model User {
   chatMessages    ChatMessage[]
   chatMentions    ChatMessageMention[]
   chatReadCursors ChatReadCursor[]
+  canvasVersions  CanvasVersion[]
 
   @@map("users")
 }
@@ -183,6 +184,7 @@ model Project {
   boards         Board[]
   chatChannels   ChatChannel[]
   ciConnection   CiConnection?
+  canvases       Canvas[]
 
   @@unique([organizationId, key])
   @@map("projects")
@@ -385,4 +387,37 @@ model ChatReadCursor {
   @@id([channelId, userId])
   @@index([userId])
   @@map("chat_read_cursors")
+}
+
+model Canvas {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String          @map("project_id") @db.Uuid
+  name      String
+  revision  Int             @default(0)
+  document  Json
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions  CanvasVersion[]
+
+  @@index([projectId])
+  @@map("canvases")
+}
+
+model CanvasVersion {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  canvasId  String   @map("canvas_id") @db.Uuid
+  number    Int
+  label     String
+  revision  Int
+  document  Json
+  automatic Boolean  @default(false)
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  canvas    Canvas   @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@unique([canvasId, number])
+  @@index([createdBy])
+  @@map("canvas_versions")
 }

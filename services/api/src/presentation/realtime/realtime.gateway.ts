@@ -11,6 +11,7 @@ import {
 } from '@nestjs/websockets';
 import {
   type Card,
+  type CanvasChangeset,
   CURSOR_TTL_MS,
   type ClientIntentName,
   type ClientIntents,
@@ -27,10 +28,12 @@ import {
   type AccessTokenVerifier,
 } from '../../application/auth/access-token-verifier.port.js';
 import { AuthorizeAction } from '../../application/authorization/authorize-action.js';
+import { ApplyCanvasOperationCommand } from '../../application/canvases/apply-canvas-operation.command.js';
 import { MoveCardCommand } from '../../application/cards/move-card.command.js';
 import { CLOCK, type Clock } from '../../application/clock.port.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import { ChatIntents } from './chat-intents.js';
+import { CanvasOperationRateLimit } from './canvas-operation-rate-limit.js';
 import { CursorThrottle } from './cursor-throttle.js';
 import { emitServerEvent } from './emit-server-event.js';
 import { createHandshakeMiddleware } from './handshake-auth.js';
@@ -56,6 +59,7 @@ const v = REALTIME_SCHEMA_VERSION;
 const logger = new Logger('RealtimeSession');
 
 type CursorIntent = ClientIntents['cursor.move'];
+type SelectionIntent = ClientIntents['selection.change'];
 interface RoomCheck {
   readonly atMs: number;
   readonly result: Promise<void>;
@@ -84,6 +88,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   readonly server!: RealtimeServer;
 
   private readonly cursors = new WeakMap<RealtimeSocket, CursorThrottle<CursorIntent>>();
+
+  private readonly selections = new WeakMap<
+    RealtimeSocket,
+    Map<string, CursorThrottle<SelectionIntent>>
+  >();
+
+  private readonly operationLimits = new WeakMap<RealtimeSocket, CanvasOperationRateLimit>();
 
   /**
    * The latest readability check of each room of a connection. Intents arriving during a check
@@ -188,6 +199,38 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     );
   }
 
+  @SubscribeMessage('canvas.operation')
+  applyCanvasOperation(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'canvas.operation', body, async ({ canvasId, operation }) => {
+      if (!socket.rooms.has(roomName({ kind: 'canvas', id: canvasId }))) {
+        return failAck('forbidden');
+      }
+      if (!this.operationLimitOf(socket).tryAcquire(this.clock.now().getTime())) {
+        return failAck('rate_limited');
+      }
+      await this.authorize.execute(
+        socket.data.userId,
+        { kind: 'canvas', id: canvasId },
+        'canvas:update',
+      );
+      const changeset = await this.commands.execute<ApplyCanvasOperationCommand, CanvasChangeset>(
+        new ApplyCanvasOperationCommand(canvasId, operation, socket.data.userId),
+      );
+      return okAck({ revision: changeset.revision });
+    });
+  }
+
+  @SubscribeMessage('selection.change')
+  changeSelection(@ConnectedSocket() socket: RealtimeSocket, @MessageBody() body: unknown) {
+    return this.handleIntent(socket, 'selection.change', body, async (intent) => {
+      if (intent.room.kind !== 'canvas') return failAck('room_unavailable');
+      if (!socket.rooms.has(roomName(intent.room))) return failAck('forbidden');
+      await this.requireReadableRoom(socket, intent.room);
+      this.selectionThrottleOf(socket, intent.room).submit(intent);
+      return okAck();
+    });
+  }
+
   private async handleIntent<Name extends ClientIntentName>(
     socket: RealtimeSocket,
     name: Name,
@@ -216,6 +259,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
   /** Throws `ForbiddenError` unless the user may still read the board of `room`. */
   private requireReadableRoom(socket: RealtimeSocket, room: Room): Promise<void> {
+    const access = readAccessOf(room);
+    if (access === undefined) return Promise.reject(new ForbiddenError('Room is not readable.'));
     const checks = this.verifiedRooms.get(socket) ?? new Map<string, RoomCheck>();
     this.verifiedRooms.set(socket, checks);
     const name = roomName(room);
@@ -224,11 +269,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     if (latest !== undefined && nowMs - latest.atMs < CURSOR_MEMBERSHIP_FRESH_MS) {
       return latest.result;
     }
-    const access = readAccessOf(room);
-    const result =
-      access === undefined
-        ? Promise.reject(new ForbiddenError('Action is not permitted.'))
-        : this.authorize.execute(socket.data.userId, access.resource, access.permission);
+    const result = this.authorize.execute(socket.data.userId, access.resource, access.permission);
     checks.set(name, { atMs: nowMs, result });
     result.catch(() => {
       if (checks.get(name)?.result === result) checks.delete(name);
@@ -307,10 +348,53 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   private announceLeft(socket: RealtimeSocket, room: Room): void {
+    this.clearSelection(socket, room);
     emitServerEvent(socket.to(roomName(room)), 'presence.left', {
       v,
       room,
       connectionId: socket.id,
+    });
+  }
+
+  private operationLimitOf(socket: RealtimeSocket): CanvasOperationRateLimit {
+    let limit = this.operationLimits.get(socket);
+    if (limit === undefined) {
+      limit = new CanvasOperationRateLimit();
+      this.operationLimits.set(socket, limit);
+    }
+    return limit;
+  }
+
+  private selectionThrottleOf(socket: RealtimeSocket, room: Room): CursorThrottle<SelectionIntent> {
+    const throttles =
+      this.selections.get(socket) ?? new Map<string, CursorThrottle<SelectionIntent>>();
+    this.selections.set(socket, throttles);
+    let throttle = throttles.get(roomName(room));
+    if (throttle === undefined) {
+      throttle = new CursorThrottle<SelectionIntent>(({ nodeIds }) => {
+        emitServerEvent(socket.to(roomName(room)), 'selection.changed', {
+          v,
+          room,
+          connectionId: socket.id,
+          nodeIds,
+        });
+      });
+      throttles.set(roomName(room), throttle);
+    }
+    return throttle;
+  }
+
+  private clearSelection(socket: RealtimeSocket, room: Room): void {
+    const throttles = this.selections.get(socket);
+    const throttle = throttles?.get(roomName(room));
+    if (throttles === undefined || throttle === undefined) return;
+    throttle.dispose();
+    throttles.delete(roomName(room));
+    emitServerEvent(socket.to(roomName(room)), 'selection.changed', {
+      v,
+      room,
+      connectionId: socket.id,
+      nodeIds: [],
     });
   }
 

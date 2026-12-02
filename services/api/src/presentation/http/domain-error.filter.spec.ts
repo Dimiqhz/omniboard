@@ -24,6 +24,7 @@ import { InvalidPasswordError } from '../../domain/errors/invalid-password.error
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import { InvalidRoleAssignmentError } from '../../domain/errors/invalid-role-assignment.error.js';
 import { InvalidSessionError } from '../../domain/errors/invalid-session.error.js';
+import { InvalidCanvasOperationError } from '../../domain/errors/invalid-canvas-operation.error.js';
 import { InvalidWipLimitError } from '../../domain/errors/invalid-wip-limit.error.js';
 import { InvitationInvalidError } from '../../domain/errors/invitation-invalid.error.js';
 import { LastOwnerRequiredError } from '../../domain/errors/last-owner-required.error.js';
@@ -95,6 +96,12 @@ const domainCases: readonly (readonly [string, DomainError, number, string])[] =
   ],
   ['ProjectKeyTakenError', new ProjectKeyTakenError(SENSITIVE_TEXT), 409, 'PROJECT_KEY_TAKEN'],
   ['InvalidWipLimitError', new InvalidWipLimitError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
+  [
+    'InvalidCanvasOperationError',
+    new InvalidCanvasOperationError(SENSITIVE_TEXT),
+    422,
+    'VALIDATION_FAILED',
+  ],
   ['InvalidEmailError', new InvalidEmailError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
   ['InvalidPasswordError', new InvalidPasswordError(SENSITIVE_TEXT), 422, 'VALIDATION_FAILED'],
 ];

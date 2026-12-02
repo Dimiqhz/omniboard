@@ -31,12 +31,3 @@ a.ob-side-nav__item:active {
   background: var(--ob-color-bg-selected);
   box-shadow: var(--ob-shadow-marker);
 }
-
-.ob-side-nav__item--disabled {
-  color: var(--ob-color-text-muted);
-  cursor: not-allowed;
-}
-
-.ob-side-nav__hint {
-  font: var(--ob-font-mono-label);
-}

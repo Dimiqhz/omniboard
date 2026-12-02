@@ -13,6 +13,7 @@ const RESOURCE_PARAMS = [
   ['projectId', 'project'],
   ['boardId', 'board'],
   ['channelId', 'channel'],
+  ['canvasId', 'canvas'],
 ] as const;
 
 const uuidSchema = z.uuid();
@@ -24,7 +25,7 @@ const uuidSchema = z.uuid();
 export class PermissionRouteConfigurationError extends Error {
   constructor(routeName: string) {
     super(
-      `Route ${routeName} requires a permission but has no single organizationId, projectId, boardId or channelId parameter.`,
+      `Route ${routeName} requires a permission but has no single organizationId, projectId, boardId, channelId or canvasId parameter.`,
     );
     this.name = 'PermissionRouteConfigurationError';
   }

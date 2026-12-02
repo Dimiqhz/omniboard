@@ -7,6 +7,7 @@ import { DomainError } from './domain-error.js';
 import { EmailTakenError } from './email-taken.error.js';
 import { ForbiddenError } from './forbidden.error.js';
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
+import { InvalidCanvasOperationError } from './invalid-canvas-operation.error.js';
 import { InvalidEmailError } from './invalid-email.error.js';
 import { InvalidProjectKeyError } from './invalid-project-key.error.js';
 import { OrganizationRequiredError } from './organization-required.error.js';
@@ -61,6 +62,7 @@ describe('domain errors', () => {
     [InvalidProjectKeyError, 'INVALID_PROJECT_KEY'],
     [OrganizationRequiredError, 'ORGANIZATION_REQUIRED'],
     [ProjectKeyTakenError, 'PROJECT_KEY_TAKEN'],
+    [InvalidCanvasOperationError, 'INVALID_CANVAS_OPERATION'],
   ])('%o is a DomainError with its own code %s', (ErrorClass, code) => {
     const error = new ErrorClass('boom');
 

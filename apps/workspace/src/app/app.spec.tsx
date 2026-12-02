@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from './app';
 import type { AuthEnvironment } from '../auth/auth-environment';
 
@@ -235,5 +235,104 @@ describe('App', () => {
       screen.getByRole('heading', { level: 1, name: 'OmniBoard — рабочее пространство' }),
     );
     expect(screen.getByRole('status')).toHaveTextContent('Проверяем вход…');
+  });
+});
+
+describe('маршруты Canvas', () => {
+  const canvasId = '00000000-0000-4000-8000-000000000100';
+  const projectId = '00000000-0000-4000-8000-000000000002';
+  const timestamp = '2026-12-01T10:00:00.000Z';
+  const canvas = {
+    id: canvasId,
+    projectId,
+    name: 'Платёжный контур',
+    revision: 3,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  const view = {
+    canvas,
+    document: {
+      nodes: [
+        {
+          id: '00000000-0000-4000-8000-000000000110',
+          kind: 'service',
+          position: { x: 0, y: 0 },
+          size: null,
+          label: 'Шлюз',
+          description: '',
+          technology: '',
+          parentId: null,
+        },
+      ],
+      edges: [],
+    },
+  };
+
+  function renderAt(path: string) {
+    window.history.replaceState(null, '', path);
+    const fetchFn = vi.fn<typeof fetch>((input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const { pathname } = new URL(request.url);
+      if (pathname === '/auth/refresh') return Promise.resolve(jsonResponse(200, session));
+      if (pathname === '/projects') {
+        return Promise.resolve(
+          jsonResponse(200, {
+            items: [
+              {
+                id: projectId,
+                organizationId: '00000000-0000-4000-8000-000000000003',
+                key: 'OMNI',
+                name: 'Релиз 2.4',
+                boards: [],
+              },
+            ],
+          }),
+        );
+      }
+      if (pathname === `/projects/${projectId}/canvases`) {
+        return Promise.resolve(jsonResponse(200, { items: [canvas], nextCursor: null }));
+      }
+      if (pathname === `/canvases/${canvasId}`) return Promise.resolve(jsonResponse(200, view));
+      return Promise.resolve(jsonResponse(404, {}));
+    });
+    const { environment } = createEnvironment(fetchFn);
+    render(<App environment={environment} />);
+  }
+
+  it('на /canvas показывает схемы проекта, а ссылка ведёт на экран схемы', async () => {
+    renderAt('/canvas');
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Платёжный контур' }));
+
+    expect(await screen.findByText('Шлюз')).toBeInTheDocument();
+    expect(window.location.pathname).toBe(`/canvases/${canvasId}`);
+    expect(screen.getByRole('heading', { level: 1, name: 'Платёжный контур' })).toBeInTheDocument();
+  });
+
+  it('открывает схему сразу по адресу /canvases/:id, в том числе после перезагрузки страницы', async () => {
+    renderAt(`/canvases/${canvasId}`);
+
+    expect(await screen.findByText('Шлюз')).toBeInTheDocument();
+    expect(screen.getByTestId('rf__wrapper')).toBeInTheDocument();
+  });
+
+  it('на экране схемы отмечает «Холст» текущим в боковой навигации', async () => {
+    renderAt(`/canvases/${canvasId}`);
+
+    const nav = await screen.findByRole('navigation', { name: 'Рабочее пространство' });
+
+    expect(within(nav).getByRole('link', { name: 'Холст' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('не открывает схему по адресу с неверным идентификатором', async () => {
+    renderAt('/canvases/not-a-uuid');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Страница не найдена' }),
+    ).toBeInTheDocument();
   });
 });

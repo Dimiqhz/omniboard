@@ -88,6 +88,74 @@ export {
 } from './card-event/card-history-query.js';
 export { cardEventsPageSchema, type CardEventsPage } from './card-event/card-events-page.js';
 export {
+  CANVAS_COORDINATE_LIMIT,
+  CANVAS_CURSOR_MAX_LENGTH,
+  CANVAS_EDGE_LABEL_MAX_LENGTH,
+  CANVAS_NAME_MAX_LENGTH,
+  CANVAS_NODE_DESCRIPTION_MAX_LENGTH,
+  CANVAS_NODE_LABEL_MAX_LENGTH,
+  CANVAS_NODE_SIZE_MAX,
+  CANVAS_NODE_SIZE_MIN,
+  CANVAS_NODE_TECHNOLOGY_MAX_LENGTH,
+  CANVAS_PAGE_DEFAULT_LIMIT,
+  CANVAS_PAGE_MAX_LIMIT,
+  CANVAS_VERSION_LABEL_MAX_LENGTH,
+  MAX_CANVAS_EDGES,
+  MAX_CANVAS_NODES,
+  MAX_CANVAS_VERSIONS,
+  MAX_PROJECT_CANVASES,
+  MAX_SELECTION_NODES,
+} from './canvas/canvas-limits.js';
+export {
+  CANVAS_NODE_KINDS,
+  canvasNodeSchema,
+  canvasPositionSchema,
+  canvasSizeSchema,
+  type CanvasNode,
+  type CanvasNodeKind,
+  type CanvasPosition,
+  type CanvasSize,
+} from './canvas/canvas-node.js';
+export { canvasEdgeSchema, type CanvasEdge } from './canvas/canvas-edge.js';
+export { canvasDocumentSchema, type CanvasDocument } from './canvas/canvas-document.js';
+export {
+  CANVAS_OPERATION_TYPES,
+  canvasOperationSchema,
+  type CanvasOperation,
+  type CanvasOperationType,
+} from './canvas/canvas-operation.js';
+export {
+  canvasChangesetSchema,
+  canvasRevisionSchema,
+  type CanvasChangeset,
+} from './canvas/canvas-changeset.js';
+export {
+  canvasSchema,
+  canvasViewSchema,
+  type Canvas,
+  type CanvasView,
+} from './canvas/canvas-view.js';
+export {
+  createCanvasRequestSchema,
+  type CreateCanvasRequest,
+} from './canvas/create-canvas-request.js';
+export {
+  canvasCursorSchema,
+  canvasPageQuerySchema,
+  canvasesPageSchema,
+  type CanvasPageQuery,
+  type CanvasesPage,
+} from './canvas/canvases-page.js';
+export { canvasVersionSchema, type CanvasVersion } from './canvas-version/canvas-version.js';
+export {
+  saveCanvasVersionRequestSchema,
+  type SaveCanvasVersionRequest,
+} from './canvas-version/save-canvas-version-request.js';
+export {
+  canvasVersionsPageSchema,
+  type CanvasVersionsPage,
+} from './canvas-version/canvas-versions-page.js';
+export {
   API_ERROR_CODES,
   PLAN_LIMIT_RESOURCES,
   apiErrorBodySchema,

@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
+import { InvalidCanvasOperationError } from '../../domain/errors/invalid-canvas-operation.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
@@ -37,8 +38,13 @@ describe('intent acks', () => {
     ['VersionConflictError', new VersionConflictError(SECRET_TEXT), 'conflict'],
     ['WipLimitExceededError', new WipLimitExceededError(SECRET_TEXT), 'conflict'],
     ['ColumnNotEmptyError', new ColumnNotEmptyError(SECRET_TEXT), 'conflict'],
-    ['LimitExceededError', new LimitExceededError(SECRET_TEXT), 'conflict'],
+    ['LimitExceededError', new LimitExceededError(SECRET_TEXT), 'limit_exceeded'],
     ['InvalidPositionError', new InvalidPositionError(SECRET_TEXT), 'invalid_payload'],
+    [
+      'InvalidCanvasOperationError',
+      new InvalidCanvasOperationError(SECRET_TEXT),
+      'invalid_payload',
+    ],
   ])('maps %s to its code without the exception text', (_name, error, code) => {
     const ack = ackFromError(error, 'card.move');
     expect(ack).toMatchObject({ ok: false, error: { code } });

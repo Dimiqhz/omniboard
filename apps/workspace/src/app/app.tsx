@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 import { InvalidApiOriginError } from '../auth/api-origin';
 import { createBrowserAuthEnvironment, type AuthEnvironment } from '../auth/auth-environment';
 import { createBrowserRealtime } from '../realtime/browser-realtime';
+import type { RealtimeClient } from '../realtime/realtime-client';
 import { RealtimeContext } from '../realtime/realtime-context';
 import { parseAdminOrigin } from '../shell/portal-origin';
 import { ToastProvider } from '../shared/ui/toast-provider';
@@ -34,11 +35,10 @@ function AppWithEnvironment({
   readonly hasRealtime: boolean;
 }) {
   const [{ store, realtime }] = useState(() => {
-    const created = createAppStore(environment);
-    return {
-      store: created,
-      realtime: hasRealtime ? createBrowserRealtime(created, environment) : null,
-    };
+    let client: RealtimeClient | null = null;
+    const created = createAppStore(environment, () => client);
+    client = hasRealtime ? createBrowserRealtime(created, environment) : null;
+    return { store: created, realtime: client };
   });
   return (
     <Provider store={store}>

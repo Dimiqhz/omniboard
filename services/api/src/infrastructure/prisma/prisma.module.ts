@@ -11,6 +11,9 @@ import { CI_CONNECTION_REPOSITORY } from '../../application/ci/ci-connection-rep
 import { BILLING_UNIT_OF_WORK } from '../../application/billing/billing-unit-of-work.port.js';
 import { BOARD_READ_MODEL } from '../../application/board-read-model.port.js';
 import { ASSIGNEE_MEMBERSHIP } from '../../application/cards/assignee-membership.port.js';
+import { CANVAS_READ_MODEL } from '../../application/canvas-read-model.port.js';
+import { CANVAS_UNIT_OF_WORK } from '../../application/canvas-unit-of-work.port.js';
+import { QueuedCanvasUnitOfWork } from '../../application/canvases/queued-canvas-unit-of-work.js';
 import { KANBAN_UNIT_OF_WORK } from '../../application/kanban-unit-of-work.port.js';
 import { PROJECT_READ_MODEL } from '../../application/projects/project-read-model.port.js';
 import { INVITATION_DIRECTORY } from '../../application/invitations/invitation-directory.port.js';
@@ -33,6 +36,8 @@ import { PrismaCardFlowSource } from './prisma-card-flow-source.js';
 import { PrismaBillingDirectory } from './prisma-billing-directory.js';
 import { PrismaBillingUnitOfWork } from './prisma-billing-unit-of-work.js';
 import { PrismaBoardReadModel } from './prisma-board-read-model.js';
+import { PrismaCanvasReadModel } from './prisma-canvas-read-model.js';
+import { PrismaCanvasUnitOfWork } from './prisma-canvas-unit-of-work.js';
 import { PRISMA_CLIENT, prismaClientProvider } from './prisma-client.provider.js';
 import { PrismaInvitationDirectory } from './prisma-invitation-directory.js';
 import { PrismaKanbanUnitOfWork } from './prisma-kanban-unit-of-work.js';
@@ -60,6 +65,13 @@ import { PrismaUserAccountRepository } from './prisma-user-account-repository.js
     PrismaBoardReadModel,
     { provide: PROJECT_READ_MODEL, useClass: PrismaProjectReadModel },
     { provide: ASSIGNEE_MEMBERSHIP, useClass: PrismaAssigneeMembership },
+    {
+      provide: CANVAS_UNIT_OF_WORK,
+      inject: [PRISMA_CLIENT],
+      useFactory: (client: PrismaClient) =>
+        new QueuedCanvasUnitOfWork(new PrismaCanvasUnitOfWork(client)),
+    },
+    { provide: CANVAS_READ_MODEL, useClass: PrismaCanvasReadModel },
     { provide: USER_ACCOUNT_REPOSITORY, useClass: PrismaUserAccountRepository },
     { provide: RESOURCE_SCOPE_RESOLVER, useClass: PrismaResourceScopeResolver },
     { provide: LOGIN_JOURNAL, useClass: PrismaLoginJournal },
@@ -84,9 +96,11 @@ import { PrismaUserAccountRepository } from './prisma-user-account-repository.js
     MEMBER_DIRECTORY,
     ROLE_DIRECTORY,
     INVITATION_DIRECTORY,
+    CANVAS_UNIT_OF_WORK,
     BOARD_READ_MODEL,
     PROJECT_READ_MODEL,
     ASSIGNEE_MEMBERSHIP,
+    CANVAS_READ_MODEL,
     USER_ACCOUNT_REPOSITORY,
     RESOURCE_SCOPE_RESOLVER,
     LOGIN_JOURNAL,

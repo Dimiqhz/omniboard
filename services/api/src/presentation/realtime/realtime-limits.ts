@@ -30,3 +30,7 @@ export const CURSOR_MEMBERSHIP_FRESH_MS = 1000;
  * others are acknowledged and dropped.
  */
 export const CHAT_TYPING_THROTTLE_MS = 2000;
+
+/** Maximum `canvas.operation` intents per connection per window; the rest get `rate_limited`. */
+export const CANVAS_OPERATIONS_PER_WINDOW = 20;
+export const CANVAS_OPERATION_WINDOW_MS = 1000;

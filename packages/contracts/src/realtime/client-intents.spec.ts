@@ -5,13 +5,18 @@ import {
   CURSOR_COORDINATE_LIMIT,
   clientIntentSchemas,
 } from './client-intents.js';
+import { MAX_SELECTION_NODES } from '../canvas/canvas-limits.js';
 import { REALTIME_SCHEMA_VERSION } from './realtime-schema-version.js';
 
 const boardId = '9b2e4c70-1a35-4d86-b7f3-0c8e6a21d594';
 const cardId = 'c4d81f06-5e72-4a39-9b10-7f3a2e6d8c45';
 const columnId = '1f0e7d3a-6b52-4c98-8e14-a5d29b7c3f60';
+const canvasId = '2d7a9e41-8c35-4b60-91f8-6a0d3e5b7c12';
+const nodeId = 'e3b0c442-98fc-4c14-9afb-f4c8996fb924';
+const opId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const v = REALTIME_SCHEMA_VERSION;
 const room = { kind: 'board', id: boardId };
+const canvasRoom = { kind: 'canvas', id: canvasId };
 
 const validIntents = {
   'room.join': { v, room },
@@ -27,6 +32,12 @@ const validIntents = {
     cardIds: [cardId],
   },
   'chat.typing': { v, channelId: boardId },
+  'canvas.operation': {
+    v,
+    canvasId,
+    operation: { type: 'node.delete', opId, nodeId },
+  },
+  'selection.change': { v, room: canvasRoom, nodeIds: [nodeId] },
 } as const;
 
 function omitKey(source: object, key: string): Record<string, unknown> {
@@ -127,5 +138,42 @@ describe('clientIntentSchemas', () => {
       expect(schema.safeParse({ ...valid, body: 'x'.repeat(4001) }).success).toBe(false);
       expect(schema.safeParse({ ...valid, body: 'x'.repeat(4000) }).success).toBe(true);
     });
+  });
+
+  it('rejects canvas.operation with an invalid operation', () => {
+    const intent = { v, canvasId, operation: { type: 'node.delete', opId, nodeId: 'x' } };
+    expect(clientIntentSchemas['canvas.operation'].safeParse(intent).success).toBe(false);
+  });
+
+  it('rejects canvas.operation with an unknown operation type', () => {
+    const intent = { v, canvasId, operation: { type: 'canvas.drop', opId } };
+    expect(clientIntentSchemas['canvas.operation'].safeParse(intent).success).toBe(false);
+  });
+
+  it('rejects canvas.operation with a non-uuid canvasId', () => {
+    const intent = { ...validIntents['canvas.operation'], canvasId: '1' };
+    expect(clientIntentSchemas['canvas.operation'].safeParse(intent).success).toBe(false);
+  });
+
+  it('accepts selection.change with an empty selection and exactly the limit', () => {
+    const schema = clientIntentSchemas['selection.change'];
+    expect(schema.safeParse({ v, room: canvasRoom, nodeIds: [] }).success).toBe(true);
+    const atLimit = Array.from({ length: MAX_SELECTION_NODES }, () => nodeId);
+    expect(schema.safeParse({ v, room: canvasRoom, nodeIds: atLimit }).success).toBe(true);
+  });
+
+  it('rejects selection.change above the limit', () => {
+    const tooMany = Array.from({ length: MAX_SELECTION_NODES + 1 }, () => nodeId);
+    expect(
+      clientIntentSchemas['selection.change'].safeParse({ v, room: canvasRoom, nodeIds: tooMany })
+        .success,
+    ).toBe(false);
+  });
+
+  it('rejects selection.change with a non-uuid node id', () => {
+    expect(
+      clientIntentSchemas['selection.change'].safeParse({ v, room: canvasRoom, nodeIds: ['a'] })
+        .success,
+    ).toBe(false);
   });
 });

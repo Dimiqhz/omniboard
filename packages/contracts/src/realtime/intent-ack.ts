@@ -7,6 +7,7 @@ export const REALTIME_ERROR_CODES = [
   'room_unavailable',
   'not_found',
   'conflict',
+  'limit_exceeded',
   'rate_limited',
 ] as const;
 

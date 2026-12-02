@@ -23,6 +23,7 @@ import { EmailTakenError } from '../../domain/errors/email-taken.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import { InvalidChatPayloadError } from '../../domain/errors/invalid-chat-payload.error.js';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error.js';
+import { InvalidCanvasOperationError } from '../../domain/errors/invalid-canvas-operation.error.js';
 import { InvalidEmailError } from '../../domain/errors/invalid-email.error.js';
 import { InvalidNameError } from '../../domain/errors/invalid-name.error.js';
 import { InvalidProjectKeyError } from '../../domain/errors/invalid-project-key.error.js';
@@ -132,7 +133,7 @@ const DOMAIN_ERROR_RESPONSES: readonly (readonly [ErrorClass, ErrorResponse])[] 
     {
       status: HttpStatus.CONFLICT,
       code: 'LIMIT_EXCEEDED',
-      message: 'Достигнут предельный размер доски',
+      message: 'Достигнут предельный размер',
     },
   ],
   [
@@ -173,6 +174,14 @@ const DOMAIN_ERROR_RESPONSES: readonly (readonly [ErrorClass, ErrorResponse])[] 
       status: HttpStatus.CONFLICT,
       code: 'PROJECT_KEY_TAKEN',
       message: 'Проект с таким ключом уже есть',
+    },
+  ],
+  [
+    InvalidCanvasOperationError,
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      code: 'VALIDATION_FAILED',
+      message: 'Недопустимая операция над схемой',
     },
   ],
   [

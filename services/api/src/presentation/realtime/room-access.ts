@@ -17,6 +17,6 @@ export function readAccessOf(room: Room): RoomAccess | undefined {
     case 'chat':
       return { resource: { kind: 'channel', id: room.id }, permission: 'chat:view' };
     case 'canvas':
-      return undefined;
+      return { resource: { kind: 'canvas', id: room.id }, permission: 'canvas:view' };
   }
 }

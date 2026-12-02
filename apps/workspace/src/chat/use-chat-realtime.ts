@@ -14,10 +14,13 @@ const OFFLINE_CLIENT: RealtimeClient = {
   isConnected: NEVER_CONNECTED,
   subscribe: () => NOTHING,
   joinRoom: NOTHING,
+  joinRoomAcknowledged: () => new Promise(NOTHING),
   leaveRoom: NOTHING,
   sendCursor: NOTHING,
   sendChatMessage: () => new Promise(NOTHING),
   sendTyping: NOTHING,
+  sendCanvasOperation: () => new Promise(NOTHING),
+  sendSelection: NOTHING,
 };
 
 /** Connects the chat to realtime for the lifetime of the page. */

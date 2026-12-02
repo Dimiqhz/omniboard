@@ -3,6 +3,7 @@ import type { IntentAck, RealtimeErrorCode } from '@omniboard/contracts';
 import { ColumnNotEmptyError } from '../../domain/errors/column-not-empty.error.js';
 import { ForbiddenError } from '../../domain/errors/forbidden.error.js';
 import { InvalidChatPayloadError } from '../../domain/errors/invalid-chat-payload.error.js';
+import { InvalidCanvasOperationError } from '../../domain/errors/invalid-canvas-operation.error.js';
 import { InvalidPositionError } from '../../domain/errors/invalid-position.error.js';
 import { LimitExceededError } from '../../domain/errors/limit-exceeded.error.js';
 import { NotFoundError } from '../../domain/errors/not-found.error.js';
@@ -17,6 +18,7 @@ const ERROR_MESSAGES: Readonly<Record<RealtimeErrorCode, string>> = {
   room_unavailable: 'Комната недоступна',
   not_found: 'Объект не найден',
   conflict: 'Данные изменились, обновите доску и повторите',
+  limit_exceeded: 'Превышен допустимый размер',
   rate_limited: 'Слишком много запросов',
 };
 
@@ -28,10 +30,11 @@ const DOMAIN_ERROR_CODES: readonly (readonly [ErrorClass, RealtimeErrorCode])[] 
   [VersionConflictError, 'conflict'],
   [WipLimitExceededError, 'conflict'],
   [ColumnNotEmptyError, 'conflict'],
-  [LimitExceededError, 'conflict'],
+  [LimitExceededError, 'limit_exceeded'],
   [InvalidPositionError, 'invalid_payload'],
   [InvalidChatPayloadError, 'invalid_payload'],
   [RateLimitedError, 'rate_limited'],
+  [InvalidCanvasOperationError, 'invalid_payload'],
 ];
 
 const UNEXPECTED_ERROR_CODE: RealtimeErrorCode = 'conflict';

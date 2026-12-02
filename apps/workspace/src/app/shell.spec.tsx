@@ -53,11 +53,20 @@ describe('каркас workspace', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Доска' })).toBeInTheDocument();
   });
 
-  it('держит «Холст» неактивным: это не ссылка и он объявлен недоступным', async () => {
+  it('ведёт «Холст» ссылкой на список схем', async () => {
     const nav = await renderSignedIn('/board');
 
-    expect(within(nav).queryByRole('link', { name: /Холст/ })).not.toBeInTheDocument();
-    expect(within(nav).getByText('Холст').closest('[aria-disabled="true"]')).not.toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Холст' })).toHaveAttribute('href', '/canvas');
+  });
+
+  it('на /canvas отмечает «Холст» текущим, а «Доска» — нет', async () => {
+    const nav = await renderSignedIn('/canvas');
+
+    expect(within(nav).getByRole('link', { name: 'Холст' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Доска' })).not.toHaveAttribute('aria-current');
   });
 
   it('на неизвестном адресе показывает «Страница не найдена» со ссылкой на доску', async () => {

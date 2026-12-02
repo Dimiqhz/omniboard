@@ -3,12 +3,15 @@ import { EventsHandler, type IEventHandler, QueryBus } from '@nestjs/cqrs';
 import {
   type Card,
   REALTIME_SCHEMA_VERSION,
+  type Room,
   type ServerEventName,
   type ServerEvents,
 } from '@omniboard/contracts';
 import { GetCardQuery } from '../../application/cards/get-card.query.js';
 import { BoardDeleted } from '../../domain/board/board-deleted.event.js';
 import { BoardRenamed } from '../../domain/board/board-renamed.event.js';
+import { CanvasChangedEvent } from '../../domain/canvas/canvas-changed.event.js';
+import { CanvasResetEvent } from '../../domain/canvas/canvas-reset.event.js';
 import { CardCreated } from '../../domain/card/card-created.event.js';
 import { CardDeleted } from '../../domain/card/card-deleted.event.js';
 import { CardMoved } from '../../domain/card/card-moved.event.js';
@@ -39,6 +42,9 @@ type BoardEvent =
   | ColumnDeleted
   | ColumnUpdated;
 
+type CanvasEvent = CanvasChangedEvent | CanvasResetEvent;
+type RealtimeEvent = BoardEvent | CanvasEvent;
+
 interface Message<Name extends ServerEventName = ServerEventName> {
   readonly name: Name;
   readonly payload: ServerEvents[Name];
@@ -59,6 +65,36 @@ function signalOf<Event extends BoardEvent>(
   build: (event: Event) => Message,
 ): (event: BoardEvent) => Message | undefined {
   return (event) => (event instanceof type ? build(event) : undefined);
+}
+
+function roomOf(event: RealtimeEvent): Room {
+  if (event instanceof CanvasChangedEvent) {
+    return { kind: 'canvas', id: event.changeset.canvasId };
+  }
+  if (event instanceof CanvasResetEvent) return { kind: 'canvas', id: event.canvasId };
+  return { kind: 'board', id: event.boardId };
+}
+
+function canvasChangedMessage({ changeset }: CanvasChangedEvent): Message {
+  return message('canvas.changed', {
+    v,
+    changeset: {
+      ...changeset,
+      upsertedNodes: [...changeset.upsertedNodes],
+      upsertedEdges: [...changeset.upsertedEdges],
+      removedNodeIds: [...changeset.removedNodeIds],
+      removedEdgeIds: [...changeset.removedEdgeIds],
+    },
+  });
+}
+
+function canvasResetMessage(event: CanvasResetEvent): Message {
+  return message('canvas.reset', {
+    v,
+    canvasId: event.canvasId,
+    revision: event.revision,
+    document: { nodes: [...event.nodes], edges: [...event.edges] },
+  });
 }
 
 const SIGNAL_BUILDERS = [
@@ -92,8 +128,10 @@ const SIGNAL_BUILDERS = [
   ColumnCreated,
   ColumnDeleted,
   ColumnUpdated,
+  CanvasChangedEvent,
+  CanvasResetEvent,
 )
-export class RealtimeEventBroadcaster implements IEventHandler<BoardEvent> {
+export class RealtimeEventBroadcaster implements IEventHandler<RealtimeEvent> {
   private readonly logger = new Logger(RealtimeEventBroadcaster.name);
 
   constructor(
@@ -101,11 +139,11 @@ export class RealtimeEventBroadcaster implements IEventHandler<BoardEvent> {
     @Inject(QueryBus) private readonly queries: Pick<QueryBus, 'execute'>,
   ) {}
 
-  async handle(event: BoardEvent): Promise<void> {
+  async handle(event: RealtimeEvent): Promise<void> {
     try {
       const outgoing = await this.toMessage(event);
       if (outgoing === undefined) return;
-      const room = roomName({ kind: 'board', id: event.boardId });
+      const room = roomName(roomOf(event));
       emitServerEvent(this.gateway.server.to(room), outgoing.name, outgoing.payload);
     } catch (error) {
       this.logger.error({
@@ -116,7 +154,9 @@ export class RealtimeEventBroadcaster implements IEventHandler<BoardEvent> {
     }
   }
 
-  private async toMessage(event: BoardEvent): Promise<Message | undefined> {
+  private async toMessage(event: RealtimeEvent): Promise<Message | undefined> {
+    if (event instanceof CanvasChangedEvent) return canvasChangedMessage(event);
+    if (event instanceof CanvasResetEvent) return canvasResetMessage(event);
     if (event instanceof CardMoved) return this.movedMessage(event);
     for (const build of SIGNAL_BUILDERS) {
       const signal = build(event);

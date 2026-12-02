@@ -20,6 +20,13 @@ import { GetCiConnectionHandler } from './application/ci/get-ci-connection.handl
 import { InvalidateCiRunsHandler } from './application/ci/invalidate-ci-runs.handler.js';
 import { ListPipelinesHandler } from './application/ci/list-pipelines.handler.js';
 import { PutCiConnectionHandler } from './application/ci/put-ci-connection.handler.js';
+import { ApplyCanvasOperationHandler } from './application/canvases/apply-canvas-operation.handler.js';
+import { CreateCanvasHandler } from './application/canvases/create-canvas.handler.js';
+import { GetCanvasHandler } from './application/canvases/get-canvas.handler.js';
+import { ListCanvasVersionsHandler } from './application/canvases/list-canvas-versions.handler.js';
+import { ListCanvasesHandler } from './application/canvases/list-canvases.handler.js';
+import { RestoreCanvasVersionHandler } from './application/canvases/restore-canvas-version.handler.js';
+import { SaveCanvasVersionHandler } from './application/canvases/save-canvas-version.handler.js';
 import { CreateBoardHandler } from './application/boards/create-board.handler.js';
 import { DeleteBoardHandler } from './application/boards/delete-board.handler.js';
 import { GetBoardHandler } from './application/boards/get-board.handler.js';
@@ -100,6 +107,16 @@ const CHAT_HANDLERS = [
   SendChatMessageHandler,
 ];
 
+const CANVAS_HANDLERS = [
+  CreateCanvasHandler,
+  ListCanvasesHandler,
+  GetCanvasHandler,
+  ApplyCanvasOperationHandler,
+  SaveCanvasVersionHandler,
+  ListCanvasVersionsHandler,
+  RestoreCanvasVersionHandler,
+];
+
 const AUTH_HANDLERS = [
   RegisterUserHandler,
   LoginHandler,
@@ -161,6 +178,7 @@ const uuidGenerator: IdGenerator = { next: () => randomUUID() };
   providers: [
     GetHealthHandler,
     ...KANBAN_HANDLERS,
+    ...CANVAS_HANDLERS,
     ...AUTH_HANDLERS,
     ...CHAT_HANDLERS,
     ...ACCESS_HANDLERS,

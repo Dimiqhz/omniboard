@@ -11,6 +11,7 @@ import { BillingController } from './billing.controller.js';
 import { BoardsController } from './boards.controller.js';
 import { CiController } from './ci.controller.js';
 import { CiWebhooksController } from './ci-webhooks.controller.js';
+import { CanvasesController } from './canvases.controller.js';
 import { CardsController } from './cards.controller.js';
 import { ChatController } from './chat.controller.js';
 import { ColumnsController } from './columns.controller.js';
@@ -39,6 +40,7 @@ import { RolesController } from './roles.controller.js';
     AnalyticsController,
     CiController,
     CiWebhooksController,
+    CanvasesController,
   ],
   providers: [
     RateLimitGuard,

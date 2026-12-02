@@ -2,10 +2,9 @@ import { Link } from '../app/link';
 import { usePathname } from '../app/router';
 import { ROUTES } from '../app/routes';
 import { parseBoardRoute } from '../board/board-location';
+import { parseCanvasRoute } from '../canvas/canvas-location';
 import { parseChatRoute } from '../chat/chat-location';
 import './side-nav.css';
-
-const CANVAS_LABEL = 'Холст';
 
 function NavLink({
   to,
@@ -26,6 +25,7 @@ function NavLink({
 export function SideNav() {
   const pathname = usePathname();
   const isBoardOpen = pathname === ROUTES.board || parseBoardRoute(pathname) !== null;
+  const isCanvasOpen = pathname === ROUTES.canvas || parseCanvasRoute(pathname) !== null;
   return (
     <nav aria-label="Рабочее пространство" className="ob-side-nav">
       <ul className="ob-side-nav__list">
@@ -35,10 +35,9 @@ export function SideNav() {
           </NavLink>
         </li>
         <li>
-          <span className="ob-side-nav__item ob-side-nav__item--disabled" aria-disabled="true">
-            <span>{CANVAS_LABEL}</span>
-            <span className="ob-side-nav__hint">скоро</span>
-          </span>
+          <NavLink to={ROUTES.canvas} isCurrent={isCanvasOpen}>
+            Холст
+          </NavLink>
         </li>
         <li>
           <NavLink to={ROUTES.chat} isCurrent={parseChatRoute(pathname) !== null}>

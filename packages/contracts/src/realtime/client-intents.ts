@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { canvasOperationSchema } from '../canvas/canvas-operation.js';
+import { MAX_SELECTION_NODES } from '../canvas/canvas-limits.js';
 import { moveCardRequestSchema } from '../card/move-card-request.js';
 import { sendChatMessageRequestSchema } from '../chat/send-chat-message-request.js';
 import { realtimeSchemaVersionSchema } from './realtime-schema-version.js';
@@ -31,6 +33,16 @@ export const clientIntentSchemas = {
     channelId: z.uuid(),
   }),
   'chat.typing': z.strictObject({ v: realtimeSchemaVersionSchema, channelId: z.uuid() }),
+  'canvas.operation': z.strictObject({
+    v: realtimeSchemaVersionSchema,
+    canvasId: z.uuid(),
+    operation: canvasOperationSchema,
+  }),
+  'selection.change': z.strictObject({
+    v: realtimeSchemaVersionSchema,
+    room: roomSchema,
+    nodeIds: z.array(z.uuid()).max(MAX_SELECTION_NODES),
+  }),
 } as const;
 
 export type ClientIntentName = keyof typeof clientIntentSchemas;

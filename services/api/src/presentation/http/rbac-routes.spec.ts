@@ -5,6 +5,7 @@ import { AnalyticsController } from './analytics.controller.js';
 import { AuthController } from './auth.controller.js';
 import { BillingController } from './billing.controller.js';
 import { BoardsController } from './boards.controller.js';
+import { CanvasesController } from './canvases.controller.js';
 import { CardsController } from './cards.controller.js';
 import { CiController } from './ci.controller.js';
 import { CiWebhooksController } from './ci-webhooks.controller.js';
@@ -106,6 +107,17 @@ const EXPECTED_PERMISSIONS: Readonly<
       createRole: 'users:create',
       updateRole: 'users:update',
       deleteRole: 'users:delete',
+    },
+  },
+  canvases: {
+    controller: CanvasesController,
+    routes: {
+      createCanvas: 'canvas:update',
+      listCanvases: 'canvas:view',
+      getCanvas: 'canvas:view',
+      saveVersion: 'canvas:update',
+      listVersions: 'canvas:view',
+      restoreVersion: 'canvas:update',
     },
   },
 };

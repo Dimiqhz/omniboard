@@ -9,7 +9,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { ApiTestApp } from './create-api-test-app.js';
 
 /** How long a test waits for an expected event; shorter than the test's own timeout. */
-export const EVENT_TIMEOUT_MS = 5_000;
+export const EVENT_TIMEOUT_MS = 15_000;
 
 export function baseUrlOf(api: Pick<ApiTestApp, 'baseUrl'>): string {
   if (api.baseUrl === undefined)

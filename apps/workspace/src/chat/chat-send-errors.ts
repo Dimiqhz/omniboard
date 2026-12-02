@@ -11,6 +11,7 @@ const MESSAGES: Readonly<Record<RealtimeErrorCode, string>> = {
   room_unavailable: 'Канал недоступен.',
   not_found: 'Канал не найден.',
   conflict: 'Сообщение конфликтует с уже сохранённым.',
+  limit_exceeded: 'Сообщение превышает допустимый размер.',
   rate_limited: 'Слишком часто. Подождите немного и повторите.',
 };
 

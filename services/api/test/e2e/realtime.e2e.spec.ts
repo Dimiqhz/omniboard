@@ -233,10 +233,22 @@ describe('Socket.IO gateway (e2e)', () => {
       expect(errorCodeOf(ack)).toBe('forbidden');
     });
 
-    it.each(['canvas', 'chat'])('answers room_unavailable for a %s room', async (kind) => {
+    it('answers room_unavailable for a chat room', async () => {
       const client = await connect(api, workspace.owner.accessToken);
-      const ack = await client.intent('room.join', { v, room: { kind, id: fixture.boardId } });
+      const ack = await client.intent('room.join', {
+        v,
+        room: { kind: 'chat', id: fixture.boardId },
+      });
       expect(errorCodeOf(ack)).toBe('room_unavailable');
+    });
+
+    it('answers forbidden for a canvas room that does not exist, as for a foreign one', async () => {
+      const client = await connect(api, workspace.owner.accessToken);
+      const ack = await client.intent('room.join', {
+        v,
+        room: { kind: 'canvas', id: randomUUID() },
+      });
+      expect(errorCodeOf(ack)).toBe('forbidden');
     });
 
     it.each([
