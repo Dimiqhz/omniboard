@@ -18,7 +18,53 @@ function tagNames(html: string): string[] {
   return [...html.matchAll(/<([a-z][a-z0-9]*)/g)].map((match) => match[1] ?? '');
 }
 
+const FIELD_EXPECTATIONS: Readonly<
+  Record<'login' | 'register', readonly { name: string; label: string; placeholder: string }[]>
+> = {
+  login: [
+    { name: 'email', label: 'Email', placeholder: 'name@company.ru' },
+    { name: 'password', label: 'Пароль', placeholder: 'Не меньше 12 символов' },
+  ],
+  register: [
+    { name: 'displayName', label: 'Ваше имя', placeholder: 'Анна Смирнова' },
+    { name: 'organizationName', label: 'Название организации', placeholder: 'Вектор Софт' },
+    { name: 'email', label: 'Email', placeholder: 'name@company.ru' },
+    { name: 'password', label: 'Пароль', placeholder: 'Не меньше 12 символов' },
+  ],
+};
+
+function relativeLuminance(hex: string): number {
+  const channels = [1, 3, 5].map((start) => {
+    const value = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const [red = 0, green = 0, blue = 0] = channels;
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrastRatio(foreground: string, background: string): number {
+  const [lighter = 0, darker = 0] = [
+    relativeLuminance(foreground),
+    relativeLuminance(background),
+  ].sort((first, second) => second - first);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 describe('renderAuthPage', () => {
+  it('gives every text field of the sign-in and registration forms a placeholder and keeps its label', () => {
+    for (const kind of ['login', 'register'] as const) {
+      const html = render({ kind });
+      const inputs = [...html.matchAll(/<input [^>]*name="([A-Za-z]+)"[^>]*>/g)];
+
+      for (const { name, label, placeholder } of FIELD_EXPECTATIONS[kind]) {
+        const input = inputs.find((match) => match[1] === name)?.[0];
+
+        expect(input, `${kind}: input ${name}`).toContain(` placeholder="${placeholder}"`);
+        expect(html, `${kind}: label ${name}`).toContain(`<label>${label}`);
+      }
+    }
+  });
+
   it('posts the login form to /auth/login with the redirect in a hidden field', () => {
     const html = render();
 
@@ -184,6 +230,18 @@ describe('AUTH_STYLESHEET', () => {
     expect(light.get('bg-page')).toBe('#E6E4DD');
     expect(light.get('text-primary')).toBe('#1A1D22');
     expect(dark.get('bg-page')).toBe('#0B0D10');
+  });
+
+  it('styles placeholders with the muted text at 4.5:1 or more on the field background in both themes', () => {
+    expect(AUTH_STYLESHEET).toContain('input::placeholder{color:var(--text-muted);opacity:1}');
+
+    for (const block of [darkBlock, lightBlock]) {
+      const properties = propertiesOf(block);
+      const mutedText = properties.get('text-muted') ?? '';
+      const fieldBackground = properties.get('bg-base') ?? '';
+
+      expect(contrastRatio(mutedText, fieldBackground)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('has no gradient, no remote URL and no import', () => {

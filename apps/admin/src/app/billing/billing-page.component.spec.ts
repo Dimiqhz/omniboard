@@ -10,6 +10,7 @@ import { provideState, provideStore } from '@ngrx/store';
 import type { BillingOverview, Invoice } from '@omniboard/contracts';
 import { API_ORIGIN } from '../auth/api-origin.token';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { BILLING_DEMO_NOTICE, BillingPageComponent } from './billing-page.component';
 import { BillingEffects, QUOTE_DEBOUNCE_MS } from './billing.effects';
 import { billingFeature } from './billing.feature';
@@ -73,6 +74,17 @@ const downgradeBlockedBody = {
   },
 };
 
+const expectVisiblePlaceholder = (
+  control: HTMLInputElement,
+  placeholder: string,
+  label: string,
+): void => {
+  const field = control.closest('mat-form-field');
+  expect(control.placeholder).toBe(placeholder);
+  expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+  expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+};
+
 describe('BillingPageComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<BillingPageComponent>;
@@ -88,6 +100,7 @@ describe('BillingPageComponent', () => {
         provideStore(),
         provideState(billingFeature),
         provideEffects(BillingEffects),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
       ],
     });
@@ -177,6 +190,15 @@ describe('BillingPageComponent', () => {
       ['Лимит', '5'],
     ]);
     expect(offer('Free').textContent).toContain('текущий');
+  });
+
+  it('shows a placeholder in the seats field', async () => {
+    start();
+    await chooseTeamAndQuote();
+
+    const seats = element.querySelector<HTMLInputElement>('.seats-field input');
+    if (seats === null) throw new Error('нет поля «Число мест»');
+    expectVisiblePlaceholder(seats, '10', 'Число мест');
   });
 
   it('смена тарифа: сумма расчёта показана в рублях, а не в копейках', async () => {

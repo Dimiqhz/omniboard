@@ -100,6 +100,7 @@ form{display:flex;flex-direction:column;gap:14px}
 label{display:flex;flex-direction:column;gap:6px;font-weight:500}
 .hint{color:var(--text-muted);font-size:12px;line-height:16px;font-weight:400}
 input:not([type=checkbox]){width:100%;height:40px;padding:0 12px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg-base);color:inherit;font:inherit}
+input::placeholder{color:var(--text-muted);opacity:1}
 input:not([type=checkbox]):hover,input:not([type=checkbox]):focus{border-color:var(--text-primary)}
 :is(a,button,input):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 button{height:42px;margin-top:6px;border:1px solid var(--accent-fill);border-radius:4px;background:var(--accent-fill);color:var(--text-on-accent);font:500 14px/20px inherit;cursor:pointer}
@@ -129,6 +130,7 @@ function textField(options: {
   readonly name: string;
   readonly type: string;
   readonly autocomplete: string;
+  readonly placeholder: string;
   readonly value?: string;
   readonly maxLength: number;
   readonly minLength?: number;
@@ -144,11 +146,14 @@ function textField(options: {
   return (
     `<label>${escapeHtml(options.label)}${hint}` +
     `<input type="${options.type}" name="${options.name}" autocomplete="${options.autocomplete}"` +
+    ` placeholder="${escapeHtml(options.placeholder)}"` +
     `${value} maxlength="${String(options.maxLength)}"${minLength} required${autofocus}></label>`
   );
 }
 
 const EMAIL_MAX_LENGTH = 254;
+const EMAIL_PLACEHOLDER = 'name@company.ru';
+const PASSWORD_PLACEHOLDER = `Не меньше ${String(PASSWORD_MIN_LENGTH)} символов`;
 
 function documentHref(path: string, redirect: string): string {
   return `${path}?redirect=${encodeURIComponent(redirect)}`;
@@ -173,6 +178,7 @@ function loginFields(model: AuthPageModel): string {
       name: 'email',
       type: 'email',
       autocomplete: 'username',
+      placeholder: EMAIL_PLACEHOLDER,
       value: model.email,
       maxLength: EMAIL_MAX_LENGTH,
       isAutofocus: true,
@@ -182,6 +188,7 @@ function loginFields(model: AuthPageModel): string {
       name: 'password',
       type: 'password',
       autocomplete: 'current-password',
+      placeholder: PASSWORD_PLACEHOLDER,
       maxLength: PASSWORD_MAX_LENGTH,
     }),
   ].join('');
@@ -194,6 +201,7 @@ function registerFields(model: AuthPageModel): string {
       name: 'displayName',
       type: 'text',
       autocomplete: 'name',
+      placeholder: 'Анна Смирнова',
       value: model.displayName,
       maxLength: DISPLAY_NAME_MAX_LENGTH,
       isAutofocus: true,
@@ -203,6 +211,7 @@ function registerFields(model: AuthPageModel): string {
       name: 'organizationName',
       type: 'text',
       autocomplete: 'organization',
+      placeholder: 'Вектор Софт',
       value: model.organizationName,
       maxLength: ORGANIZATION_NAME_MAX_LENGTH,
     }),
@@ -211,6 +220,7 @@ function registerFields(model: AuthPageModel): string {
       name: 'email',
       type: 'email',
       autocomplete: 'username',
+      placeholder: EMAIL_PLACEHOLDER,
       value: model.email,
       maxLength: EMAIL_MAX_LENGTH,
     }),
@@ -219,6 +229,7 @@ function registerFields(model: AuthPageModel): string {
       name: 'password',
       type: 'password',
       autocomplete: 'new-password',
+      placeholder: PASSWORD_PLACEHOLDER,
       maxLength: PASSWORD_MAX_LENGTH,
       minLength: PASSWORD_MIN_LENGTH,
       hint: `От ${String(PASSWORD_MIN_LENGTH)} до ${String(PASSWORD_MAX_LENGTH)} символов`,

@@ -4,6 +4,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideState, provideStore } from '@ngrx/store';
 import { API_ORIGIN } from '../auth/api-origin.token';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { ROLE_NAME_CHECK_DEBOUNCE_MS } from './role-name-available.validator';
 import { RoleEditorComponent, type RoleDraft } from './role-editor.component';
 import type { RoleView } from './role-view';
@@ -23,6 +24,17 @@ const teamLead: RoleView = {
   memberCount: 2,
 };
 
+const expectVisiblePlaceholder = (
+  control: HTMLInputElement,
+  placeholder: string,
+  label: string,
+): void => {
+  const field = control.closest('mat-form-field');
+  expect(control.placeholder).toBe(placeholder);
+  expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+  expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+};
+
 describe('RoleEditorComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<RoleEditorComponent>;
@@ -35,6 +47,7 @@ describe('RoleEditorComponent', () => {
         provideHttpClientTesting(),
         provideStore(),
         provideState(rolesFeature),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
       ],
     });
@@ -58,6 +71,12 @@ describe('RoleEditorComponent', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent.trim() === 'Сохранить',
     );
+
+  it('shows a placeholder in the role name field', () => {
+    const name = render(teamLead).querySelector<HTMLInputElement>('input[formcontrolname="name"]');
+    if (name === null) throw new Error('нет поля названия роли');
+    expectVisiblePlaceholder(name, 'Ревьюер релизов', 'Название роли');
+  });
 
   it('показывает матрицу 7 × 4 с правами роли', () => {
     const element = render(teamLead);

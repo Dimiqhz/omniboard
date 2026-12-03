@@ -6,6 +6,7 @@ import { provideState, provideStore } from '@ngrx/store';
 import type { ProjectSummary } from '@omniboard/contracts';
 import { API_ORIGIN } from '../auth/api-origin.token';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { WORKSPACE_ORIGIN } from '../shell/workspace-origin.token';
 import { PROJECTS_EMPTY_TEXT, ProjectsPageComponent } from './projects-page.component';
 import { ProjectsEffects } from './projects.effects';
@@ -32,6 +33,17 @@ const created: ProjectSummary = {
   boards: [{ id: BOARD_ID, name: 'Основная' }],
 };
 
+const expectVisiblePlaceholder = (
+  control: HTMLInputElement,
+  placeholder: string,
+  label: string,
+): void => {
+  const field = control.closest('mat-form-field');
+  expect(control.placeholder).toBe(placeholder);
+  expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+  expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+};
+
 describe('ProjectsPageComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<ProjectsPageComponent>;
@@ -46,6 +58,7 @@ describe('ProjectsPageComponent', () => {
         provideStore(),
         provideState(projectsFeature),
         provideEffects(ProjectsEffects),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
         { provide: WORKSPACE_ORIGIN, useValue: WORKSPACE },
       ],
@@ -112,6 +125,16 @@ describe('ProjectsPageComponent', () => {
 
     expect(text()).toContain(PROJECTS_EMPTY_TEXT);
     expect(element.querySelector('table')).toBeNull();
+  });
+
+  it('shows a placeholder in the name and key fields', () => {
+    open();
+
+    const name = element.querySelector<HTMLInputElement>('input[formcontrolname="name"]');
+    const key = element.querySelector<HTMLInputElement>('input[formcontrolname="key"]');
+    if (name === null || key === null) throw new Error('нет полей названия и ключа');
+    expectVisiblePlaceholder(name, 'Мобильное приложение', 'Название');
+    expectVisiblePlaceholder(key, 'MOB', 'Ключ');
   });
 
   it('кнопка «Создать проект» недоступна, пока форма не заполнена верно', () => {

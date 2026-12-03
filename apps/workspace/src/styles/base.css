@@ -33,6 +33,11 @@ p {
   margin: 0;
 }
 
+::placeholder {
+  color: var(--ob-color-text-muted);
+  opacity: 1;
+}
+
 :focus-visible {
   outline: var(--ob-size-focus-width) solid var(--ob-color-focus-ring);
   outline-offset: var(--ob-size-focus-offset);

@@ -38,6 +38,7 @@ export function CardPicker({ cards, onPick, onClose }: CardPickerProps) {
         id={inputId}
         className="ob-card-picker__input"
         value={query}
+        placeholder="OMNI-142 или часть названия"
         autoFocus
         onChange={(event) => {
           setQuery(event.target.value);

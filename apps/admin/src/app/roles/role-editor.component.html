@@ -31,7 +31,13 @@
 
   <mat-form-field class="name">
     <mat-label>Название роли</mat-label>
-    <input matInput formControlName="name" [attr.maxlength]="nameMaxLength" autocomplete="off" />
+    <input
+      matInput
+      formControlName="name"
+      [attr.maxlength]="nameMaxLength"
+      autocomplete="off"
+      placeholder="Ревьюер релизов"
+    />
     @if (roleForm.controls.name.hasError('required')) {
       <mat-error>Укажите название роли</mat-error>
     } @else if (isNameTaken()) {

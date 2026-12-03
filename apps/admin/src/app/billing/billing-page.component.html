@@ -86,7 +86,13 @@
     @if (isSeatsEditable()) {
       <mat-form-field class="seats-field">
         <mat-label>Число мест</mat-label>
-        <input matInput type="number" inputmode="numeric" [formControl]="seatsControl" />
+        <input
+          matInput
+          type="number"
+          inputmode="numeric"
+          placeholder="10"
+          [formControl]="seatsControl"
+        />
         @if (seatsControl.hasError('required') || seatsControl.hasError('min')) {
           <mat-error>Не меньше одного места</mat-error>
         } @else if (seatsControl.hasError('seatsInteger')) {

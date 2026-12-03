@@ -60,6 +60,7 @@ export function CardForm({ boardId, card, members, onClose }: CardFormProps) {
     >
       <TextField
         label="Название"
+        placeholder="Починить экспорт отчёта в CSV"
         value={current.title}
         {...(showErrors && errors.title !== undefined ? { error: errors.title } : {})}
         onChange={(event) => {
@@ -74,6 +75,7 @@ export function CardForm({ boardId, card, members, onClose }: CardFormProps) {
           id={descriptionId}
           className="ob-card-panel__textarea"
           rows={6}
+          placeholder="Что сделать и как проверить результат"
           value={current.description}
           maxLength={CARD_DESCRIPTION_MAX_LENGTH}
           onChange={(event) => {

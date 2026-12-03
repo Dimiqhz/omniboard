@@ -24,14 +24,20 @@
     <form class="fields" [formGroup]="form" (ngSubmit)="submit()">
       <mat-form-field>
         <mat-label>Название</mat-label>
-        <input matInput formControlName="name" autocomplete="off" [maxlength]="nameMaxLength" />
+        <input
+          matInput
+          formControlName="name"
+          autocomplete="off"
+          placeholder="Мобильное приложение"
+          [maxlength]="nameMaxLength"
+        />
         @if (form.controls.name.hasError('required')) {
           <mat-error>Укажите название проекта</mat-error>
         }
       </mat-form-field>
       <mat-form-field>
         <mat-label>Ключ</mat-label>
-        <input matInput formControlName="key" autocomplete="off" maxlength="10" />
+        <input matInput formControlName="key" autocomplete="off" placeholder="MOB" maxlength="10" />
         <mat-hint>От 2 до 10 заглавных латинских букв</mat-hint>
         @if (form.controls.key.hasError('required')) {
           <mat-error>Укажите ключ проекта</mat-error>

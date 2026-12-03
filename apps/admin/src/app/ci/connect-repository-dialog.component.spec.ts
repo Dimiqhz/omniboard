@@ -6,10 +6,14 @@ import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import type { CiConnection } from '@omniboard/contracts';
 import { API_ORIGIN } from '../auth/api-origin.token';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
 import { CiEffects } from './ci.effects';
 import { ciFeature, initialCiState } from './ci.feature';
-import { ConnectRepositoryDialogComponent } from './connect-repository-dialog.component';
+import {
+  CI_REPOSITORY_PLACEHOLDER,
+  ConnectRepositoryDialogComponent,
+} from './connect-repository-dialog.component';
 
 const API = 'https://api.omniboard.devstand24.ru';
 const ORGANIZATION_ID = '5a1e0c3d-9b7f-4c2a-8d41-3f6e7a9b0c12';
@@ -43,6 +47,7 @@ describe('ConnectRepositoryDialogComponent', () => {
           { initialState: { [ciFeature.name]: { ...initialCiState, projectId: PROJECT_ID } } },
         ),
         provideEffects(CiEffects),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
         { provide: MatDialogRef, useValue: { close } },
       ],
@@ -64,6 +69,16 @@ describe('ConnectRepositoryDialogComponent', () => {
     Array.from(element.querySelectorAll('button')).find((button) =>
       button.textContent.includes('Подключить'),
     ) as HTMLButtonElement;
+
+  it('shows the repository placeholder on an empty field', () => {
+    const repository = element.querySelector<HTMLInputElement>(
+      'input[formcontrolname="repository"]',
+    );
+    const field = repository?.closest('mat-form-field');
+    expect(repository?.placeholder).toBe(CI_REPOSITORY_PLACEHOLDER);
+    expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+    expect(field?.querySelector('mat-label')?.textContent.trim()).toBe('Репозиторий');
+  });
 
   it('поля токена нет: он задаётся в окружении сервера', () => {
     expect(element.querySelector('input[type="password"]')).toBeNull();

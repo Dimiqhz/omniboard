@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { CARD_DEMO_NOTICE, PaymentMethodFormComponent } from './payment-method-form.component';
 
 const VALID = {
@@ -20,7 +21,7 @@ describe('PaymentMethodFormComponent', () => {
     vi.setSystemTime(new Date(2026, 11, 1));
     TestBed.configureTestingModule({
       imports: [PaymentMethodFormComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), FORM_FIELD_DEFAULTS_PROVIDER],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PaymentMethodFormComponent);
@@ -55,6 +56,22 @@ describe('PaymentMethodFormComponent', () => {
     }
     fixture.detectChanges();
   }
+
+  it('shows a placeholder in every card field', () => {
+    const fields: [string, string, string][] = [
+      ['cc-number', '0000 0000 0000 0000', 'Номер карты'],
+      ['cc-exp', 'ММ/ГГ', 'Срок действия'],
+      ['cc-csc', '123', 'Код CVC'],
+      ['cc-name', 'IVAN IVANOV', 'Имя держателя'],
+    ];
+    for (const [autocomplete, placeholder, label] of fields) {
+      const control = input(autocomplete);
+      const field = control.closest('mat-form-field');
+      expect(control.placeholder).toBe(placeholder);
+      expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+      expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+    }
+  });
 
   function submit(): void {
     element.querySelector('form')?.dispatchEvent(new Event('submit'));

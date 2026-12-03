@@ -38,4 +38,12 @@ describe('TextField', () => {
     expect(input).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('passes the placeholder to the input and keeps the label', () => {
+    render(<TextField label="Название" placeholder="Починить экспорт отчёта в CSV" />);
+
+    const input = screen.getByLabelText('Название');
+    expect(input).toHaveAttribute('placeholder', 'Починить экспорт отчёта в CSV');
+    expect(screen.getByText('Название')).toBeInTheDocument();
+  });
 });

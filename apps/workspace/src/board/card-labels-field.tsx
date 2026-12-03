@@ -52,6 +52,7 @@ export function CardLabelsField({ labels, onChange }: CardLabelsFieldProps) {
       )}
       <TextField
         label="Новая метка"
+        placeholder="backend"
         value={input}
         maxLength={CARD_LABEL_MAX_LENGTH}
         hint="Enter — добавить"

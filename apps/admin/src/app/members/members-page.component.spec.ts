@@ -12,6 +12,7 @@ import type { Member } from '@omniboard/contracts';
 import { of } from 'rxjs';
 import { API_ORIGIN } from '../auth/api-origin.token';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { RolesEffects } from '../roles/roles.effects';
 import { rolesFeature } from '../roles/roles.feature';
 import type { ChangeRoleResult } from './change-role-dialog.component';
@@ -44,6 +45,17 @@ const maksim: Member = {
 
 const page = (items: Member[], total = items.length) => ({ items, total, page: 1, limit: 25 });
 
+const expectVisiblePlaceholder = (
+  control: HTMLInputElement,
+  placeholder: string,
+  label: string,
+): void => {
+  const field = control.closest('mat-form-field');
+  expect(control.placeholder).toBe(placeholder);
+  expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+  expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+};
+
 describe('MembersPageComponent', () => {
   const openDialog = vi.fn();
   let http: HttpTestingController;
@@ -61,6 +73,7 @@ describe('MembersPageComponent', () => {
         provideState(invitationsFeature),
         provideState(rolesFeature),
         provideEffects(MembersEffects, InvitationsEffects, RolesEffects),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
         { provide: MatDialog, useValue: { open: openDialog } },
       ],
@@ -106,6 +119,12 @@ describe('MembersPageComponent', () => {
     expect(rows[0]).toContain('Участник');
     expect(rows[1]).toContain('Администратор');
     expect(rows[1]).toContain('Тимлид');
+  });
+
+  it('shows a placeholder in the search field', () => {
+    const search = start().querySelector<HTMLInputElement>('input[type="search"]');
+    if (search === null) throw new Error('нет поля поиска');
+    expectVisiblePlaceholder(search, 'Смирнова или anna@company.ru', 'Имя или адрес');
   });
 
   it('поиск: один запрос после паузы, а не на каждый символ', async () => {

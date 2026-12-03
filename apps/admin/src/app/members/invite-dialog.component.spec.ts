@@ -7,6 +7,7 @@ import { provideEffects } from '@ngrx/effects';
 import { provideState, provideStore, Store } from '@ngrx/store';
 import { API_ORIGIN } from '../auth/api-origin.token';
 import { CurrentOrganization } from '../core/organization/current-organization.service';
+import { FORM_FIELD_DEFAULTS_PROVIDER } from '../core/form-field-defaults';
 import { WORKSPACE_ORIGIN } from '../shell/workspace-origin.token';
 import { rolesFeature } from '../roles/roles.feature';
 import { InvitationsEffects } from './invitations.effects';
@@ -29,6 +30,17 @@ const invitation = {
   expiresAt: '2026-11-27T10:00:00.000Z',
 };
 
+const expectVisiblePlaceholder = (
+  control: HTMLInputElement,
+  placeholder: string,
+  label: string,
+): void => {
+  const field = control.closest('mat-form-field');
+  expect(control.placeholder).toBe(placeholder);
+  expect(field?.classList.contains('mat-form-field-hide-placeholder')).toBe(false);
+  expect(field?.querySelector('mat-label')?.textContent.trim()).toBe(label);
+};
+
 describe('InviteDialogComponent', () => {
   const copy = vi.fn<(text: string) => boolean>();
   const close = vi.fn();
@@ -48,6 +60,7 @@ describe('InviteDialogComponent', () => {
         provideState(invitationsFeature),
         provideState(rolesFeature),
         provideEffects(InvitationsEffects),
+        FORM_FIELD_DEFAULTS_PROVIDER,
         { provide: API_ORIGIN, useValue: API },
         { provide: WORKSPACE_ORIGIN, useValue: WORKSPACE },
         { provide: MatDialogRef, useValue: { close } },
@@ -69,6 +82,14 @@ describe('InviteDialogComponent', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')].find(
       (candidate) => candidate.textContent.trim() === label,
     );
+
+  it('shows a placeholder in the email field', () => {
+    const email = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="email"]',
+    );
+    if (email === null) throw new Error('нет поля почты');
+    expectVisiblePlaceholder(email, 'name@company.ru', 'Почта');
+  });
 
   it('пустая и некорректная почта не отправляются', () => {
     expect(button('Создать приглашение')?.disabled).toBe(true);
