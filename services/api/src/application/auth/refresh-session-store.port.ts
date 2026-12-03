@@ -36,6 +36,7 @@ export interface RefreshSessionStore {
   /** Idempotent: an unknown family is not an error. */
   revokeFamily(familyId: string): Promise<void>;
 
+  /** Revokes every session family of the user. */
   revokeAllForUser(userId: string): Promise<void>;
 }
 

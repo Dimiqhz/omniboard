@@ -15,12 +15,15 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "lint": "prettier --check . && npm run lint --workspaces --if-present",
+    "lint": "prettier --check . && eslint e2e && npm run lint --workspaces --if-present",
     "test:e2e": "npm run test:e2e -w services/api",
+    "test:demo": "playwright test -c e2e/playwright.config.ts",
+    "seed": "npm run prisma:migrate:deploy -w services/api && npm run build -w services/api && npm run seed -w services/api",
     "dev": "node scripts/dev.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "22.20.6",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",

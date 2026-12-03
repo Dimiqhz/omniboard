@@ -106,6 +106,33 @@ function buildConfiguration(
     <div class="frame">
       <canvas #canvas role="img" [attr.aria-label]="options().ariaLabel"></canvas>
     </div>
+    <div class="ob-sr-only">
+      <table>
+        <caption>
+          {{
+            options().ariaLabel
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Серия</th>
+            @for (label of data().labels; track $index) {
+              <th scope="col">{{ label }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (dataset of data().datasets; track dataset.label) {
+            <tr>
+              <th scope="row">{{ dataset.label }}</th>
+              @for (value of dataset.values; track $index) {
+                <td>{{ value }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
     @if (options().kind === 'stacked-area') {
       <ul class="legend">
         @for (dataset of data().datasets; track dataset.label) {

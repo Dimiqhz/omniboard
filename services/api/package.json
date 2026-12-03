@@ -10,6 +10,7 @@
     "test": "vitest run --reporter=verbose",
     "test:e2e": "vitest run -c vitest.e2e.config.ts --reporter=verbose --no-file-parallelism",
     "lint": "eslint .",
+    "seed": "node --env-file-if-exists=../../.env dist/infrastructure/demo/seed-demo.js",
     "demo:history": "node --env-file-if-exists=../../.env dist/infrastructure/demo/seed-demo-history.js",
     "postinstall": "prisma generate",
     "prisma:generate": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js generate",

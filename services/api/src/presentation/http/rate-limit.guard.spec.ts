@@ -55,6 +55,9 @@ class Routes {
   @RateLimit('webhook')
   webhook(): void {}
 
+  @RateLimit('canvas-write')
+  canvasWrite(): void {}
+
   unlimited(): void {}
 }
 
@@ -72,6 +75,7 @@ const handlers: Readonly<Record<RateLimitScope | 'none', () => void>> = {
   health: handlerOf('health'),
   invite: handlerOf('invite'),
   webhook: handlerOf('webhook'),
+  'canvas-write': handlerOf('canvasWrite'),
   none: handlerOf('unlimited'),
 };
 
@@ -80,7 +84,7 @@ function contextFor(scope: RateLimitScope | 'none', ip: string | undefined): Exe
     getHandler: () => handlers[scope],
     getClass: () => Routes,
     switchToHttp: () => ({ getRequest: () => ({ ip }) }),
-  } as ExecutionContext;
+  } as unknown as ExecutionContext;
 }
 
 const ALLOWED: RateLimitDecision = { isAllowed: true, retryAfterSeconds: 0 };

@@ -75,6 +75,7 @@ export function postLoginForm(
   return formRequest(server, '/auth/login', { ...fields }, options);
 }
 
+/** `Set-Cookie` header lines of a response. */
 export function setCookieLines(response: { headers: Record<string, unknown> }): string[] {
   const header = response.headers['set-cookie'];
   return Array.isArray(header)

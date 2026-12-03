@@ -19,6 +19,7 @@ export interface AccessTestKit {
   readonly ids: SequentialIdGenerator;
   readonly clock: FixedClock;
   readonly eventBus: RecordingEventBus;
+  /** Adds an organization role to the store. */
   addRole(permissions: readonly Permission[], name?: string, id?: string): string;
 }
 

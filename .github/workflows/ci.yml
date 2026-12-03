@@ -84,6 +84,65 @@ jobs:
           DATABASE_URL: postgresql://${{ env.CI_POSTGRES_USER }}:${{ env.CI_POSTGRES_PASSWORD }}@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/${{ env.CI_POSTGRES_DB }}
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}
 
+  demo-e2e:
+    name: Сквозной сценарий демо (Playwright, Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CI_POSTGRES_USER: omniboard
+      CI_POSTGRES_PASSWORD: ci-only-postgres-password
+      CI_POSTGRES_DB: omniboard
+      CI_DEMO_USER_PASSWORD: ci-only-demo-user-password
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_USER: ${{ env.CI_POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ env.CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ env.CI_POSTGRES_DB }}
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U omniboard -d omniboard"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379
+        options: >-
+          --health-cmd "redis-cli ping | grep -q PONG"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Сценарий демо
+        run: npm run test:demo
+        env:
+          DATABASE_URL: postgresql://${{ env.CI_POSTGRES_USER }}:${{ env.CI_POSTGRES_PASSWORD }}@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/${{ env.CI_POSTGRES_DB }}
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}
+          DEMO_USER_PASSWORD: ${{ env.CI_DEMO_USER_PASSWORD }}
+      - name: Отчёт Playwright при падении
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: demo-e2e-report
+          path: e2e/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
   images:
     name: Образы (сборка без push)
     runs-on: ubuntu-24.04

@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/.angular/**',
       '**/node_modules/**',
       'services/api/src/infrastructure/prisma/generated/**',
+      'e2e/test-results/**',
+      'e2e/playwright-report/**',
     ],
   },
   eslint.configs.recommended,

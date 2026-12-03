@@ -22,3 +22,5 @@ services/api/src/infrastructure/prisma/generated/
 /.zshrc
 
 deploy/helm/omniboard/charts/*.tgz
+e2e/test-results/
+e2e/playwright-report/

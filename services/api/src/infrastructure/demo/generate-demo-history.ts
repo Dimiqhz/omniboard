@@ -2,11 +2,11 @@ import { rankBetween } from '../../domain/rank/fractional-rank.js';
 import type { DemoActor, DemoCard, DemoColumn, DemoEvent, DemoHistory } from './demo-history.js';
 import {
   DEMO_COLUMN_NAMES,
-  DEMO_EMAIL_DOMAIN,
   DEMO_PEOPLE,
   DEMO_TASK_DESCRIPTIONS,
   DEMO_TASK_OBJECTS,
   DEMO_TASK_VERBS,
+  demoEmailOf,
 } from './demo-vocabulary.js';
 import { createSeededRandom, type SeededRandom } from './seeded-random.js';
 
@@ -96,7 +96,7 @@ function makeActors(rng: SeededRandom): DemoActor[] {
     .slice(0, count)
     .map((person) => ({
       id: rng.uuid(),
-      email: `${person.emailLocal}@${DEMO_EMAIL_DOMAIN}`,
+      email: demoEmailOf(person),
       displayName: person.displayName,
     }));
 }
@@ -377,9 +377,10 @@ export function generateDemoHistory(
   seed: number,
   now: Date,
   days = DEMO_HISTORY_DAYS,
+  team?: readonly DemoActor[],
 ): DemoHistory {
   const rng = createSeededRandom(seed);
-  const actors = makeActors(rng);
+  const actors = team ?? makeActors(rng);
   const { columns, ids } = makeColumns(rng);
   const sim: Simulation = {
     rng,

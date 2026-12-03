@@ -30,15 +30,18 @@ describe('API startup (e2e)', () => {
     };
     Object.assign(process.env, env);
 
-    app = await startApi(env, process.stderr, { listenPort: 0 });
+    const started = await startApi(env, process.stderr, { listenPort: 0 });
+    if (started === undefined)
+      throw new Error('The API did not start: the configuration was refused.');
+    app = started;
 
-    const address = app?.getHttpServer().address();
+    const address = started.getHttpServer().address();
     if (typeof address !== 'object' || address === null) {
       throw new Error('The API did not start listening on a TCP port.');
     }
     baseUrl = `http://127.0.0.1:${String(address.port)}`;
 
-    const redis = app.get<Redis>(REDIS_CLIENT);
+    const redis = started.get<Redis>(REDIS_CLIENT);
     if (redis.status !== 'ready') await once(redis, 'ready');
   });
 

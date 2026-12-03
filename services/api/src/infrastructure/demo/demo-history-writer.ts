@@ -29,19 +29,36 @@ export class DemoOwnerNotFoundError extends Error {
   }
 }
 
-type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
+export type DemoTransaction = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
+type Tx = DemoTransaction;
+
+async function removeProjects(tx: Tx, projectIds: readonly string[]): Promise<void> {
+  if (projectIds.length === 0) return;
+  const inProjects = { in: [...projectIds] };
+  await tx.cardEvent.deleteMany({ where: { card: { board: { projectId: inProjects } } } });
+  await tx.card.deleteMany({ where: { board: { projectId: inProjects } } });
+  await tx.column.deleteMany({ where: { board: { projectId: inProjects } } });
+  await tx.board.deleteMany({ where: { projectId: inProjects } });
+  await tx.project.deleteMany({ where: { id: inProjects } });
+}
 
 async function removeDemoProject(tx: Tx, organizationId: string): Promise<void> {
   const project = await tx.project.findUnique({
     where: { organizationId_key: { organizationId, key: DEMO_PROJECT.key } },
     select: { id: true },
   });
-  if (project === null) return;
-  await tx.cardEvent.deleteMany({ where: { card: { board: { projectId: project.id } } } });
-  await tx.card.deleteMany({ where: { board: { projectId: project.id } } });
-  await tx.column.deleteMany({ where: { board: { projectId: project.id } } });
-  await tx.board.deleteMany({ where: { projectId: project.id } });
-  await tx.project.delete({ where: { id: project.id } });
+  if (project !== null) await removeProjects(tx, [project.id]);
+}
+
+/**
+ * Removes all projects of the organization with their boards, cards, events, channels and canvases.
+ */
+export async function removeOrganizationProjects(tx: Tx, organizationId: string): Promise<void> {
+  const projects = await tx.project.findMany({ where: { organizationId }, select: { id: true } });
+  await removeProjects(
+    tx,
+    projects.map((project) => project.id),
+  );
 }
 
 /**
@@ -109,54 +126,16 @@ export async function writeDemoHistory(
       const userIds = await upsertActors(tx, organization.id, history);
       await addOwner(tx, organization.id, options.ownerEmail);
 
-      const startedAt = history.cards[0]?.createdAt ?? new Date();
-      const project = await tx.project.create({
-        data: {
-          organizationId: organization.id,
-          key: DEMO_PROJECT.key,
-          name: DEMO_PROJECT.name,
-          boards: { create: { name: DEMO_BOARD_NAME, createdAt: startedAt, updatedAt: startedAt } },
-        },
-        select: { id: true, boards: { select: { id: true } } },
-      });
-      const boardId = project.boards[0]?.id ?? '';
-      await tx.column.createMany({
-        data: history.columns.map((column) => ({ ...column, boardId })),
-      });
-      const cardsInCreationOrder = [...history.cards].sort(
-        (first, second) => first.createdAt.getTime() - second.createdAt.getTime(),
+      const { projectId, boardId } = await writeBoardHistory(
+        tx,
+        organization.id,
+        { ...DEMO_PROJECT, boardName: DEMO_BOARD_NAME },
+        history,
+        userIds,
       );
-      await tx.card.createMany({
-        data: cardsInCreationOrder.map((card) => ({
-          id: card.id,
-          boardId,
-          columnId: card.columnId,
-          title: card.title,
-          description: card.description,
-          rank: card.rank,
-          version: card.version,
-          createdAt: card.createdAt,
-          updatedAt: card.updatedAt,
-          archivedAt: card.archivedAt,
-          assigneeId: card.assigneeId === null ? null : (userIds.get(card.assigneeId) ?? null),
-        })),
-      });
-      await tx.cardEvent.createMany({
-        data: history.events.map((event) => ({
-          id: event.id,
-          cardId: event.cardId,
-          boardId,
-          type: event.type,
-          fromColumnId: event.fromColumnId,
-          toColumnId: event.toColumnId,
-          actorId: userIds.get(event.actorId) ?? null,
-          changedFields: [...event.changedFields],
-          occurredAt: event.occurredAt,
-        })),
-      });
       return {
         organizationId: organization.id,
-        projectId: project.id,
+        projectId,
         boardId,
         cards: history.cards.length,
         events: history.events.length,
@@ -164,4 +143,69 @@ export async function writeDemoHistory(
     },
     { timeout: WRITE_TIMEOUT_MS, maxWait: WRITE_TIMEOUT_MS },
   );
+}
+
+export interface DemoBoardTarget {
+  readonly key: string;
+  readonly name: string;
+  readonly boardName: string;
+}
+
+/**
+ * Creates a project with one board holding `history`; card numbers come from the
+ * `cards_assign_number` trigger.
+ */
+export async function writeBoardHistory(
+  tx: DemoTransaction,
+  organizationId: string,
+  target: DemoBoardTarget,
+  history: DemoHistory,
+  userIds: ReadonlyMap<string, string>,
+): Promise<{ readonly projectId: string; readonly boardId: string }> {
+  const startedAt = history.cards[0]?.createdAt ?? new Date();
+  const project = await tx.project.create({
+    data: {
+      organizationId,
+      key: target.key,
+      name: target.name,
+      boards: { create: { name: target.boardName, createdAt: startedAt, updatedAt: startedAt } },
+    },
+    select: { id: true, boards: { select: { id: true } } },
+  });
+  const boardId = project.boards[0]?.id ?? '';
+  await tx.column.createMany({
+    data: history.columns.map((column) => ({ ...column, boardId })),
+  });
+  const cardsInCreationOrder = [...history.cards].sort(
+    (first, second) => first.createdAt.getTime() - second.createdAt.getTime(),
+  );
+  await tx.card.createMany({
+    data: cardsInCreationOrder.map((card) => ({
+      id: card.id,
+      boardId,
+      columnId: card.columnId,
+      title: card.title,
+      description: card.description,
+      rank: card.rank,
+      version: card.version,
+      createdAt: card.createdAt,
+      updatedAt: card.updatedAt,
+      archivedAt: card.archivedAt,
+      assigneeId: card.assigneeId === null ? null : (userIds.get(card.assigneeId) ?? null),
+    })),
+  });
+  await tx.cardEvent.createMany({
+    data: history.events.map((event) => ({
+      id: event.id,
+      cardId: event.cardId,
+      boardId,
+      type: event.type,
+      fromColumnId: event.fromColumnId,
+      toColumnId: event.toColumnId,
+      actorId: userIds.get(event.actorId) ?? null,
+      changedFields: [...event.changedFields],
+      occurredAt: event.occurredAt,
+    })),
+  });
+  return { projectId: project.id, boardId };
 }

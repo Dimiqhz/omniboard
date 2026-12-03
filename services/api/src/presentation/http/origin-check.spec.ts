@@ -61,10 +61,10 @@ describe('OriginGuard', () => {
       getHandler: () => handler,
       getClass: () => FormRoute,
       switchToHttp: () => ({ getRequest: () => ({ headers: { origin } }) }),
-    } as ExecutionContext;
+    } as unknown as ExecutionContext;
   }
 
-  const guard = new OriginGuard(new Reflector(), CONFIG as AppConfig);
+  const guard = new OriginGuard(new Reflector(), CONFIG as unknown as AppConfig);
 
   it('passes a route without an origin policy whatever the Origin is', () => {
     expect(guard.canActivate(contextFor(handlerOf('open'), undefined))).toBe(true);
